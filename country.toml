@@ -1,0 +1,117 @@
+# ==============================================================================
+# SOVEREIGN-NET COUNTRY PACK CONFIGURATION (country.toml)
+# Used by GitHub Actions & Terraform to generate executable national repos:
+#   - sovereign-net-au (Australia)
+#   - sovereign-net-uk (United Kingdom)
+#   - sovereign-net-ca (Canada)
+# ==============================================================================
+
+[default]
+protocol_version = "1.0.0"
+license_model = "AGPLv3-Zero-Royalty-Steward"
+offshore_ip_royalty_rate = 0.00
+zero_behavioral_telemetry = true
+client_side_face_cloaking = true
+zero_ip_log_retention = true
+
+# ------------------------------------------------------------------------------
+# AUSTRALIA SOVEREIGN DEPLOYMENT (sovereign-net-au)
+# ------------------------------------------------------------------------------
+[countries.au]
+country_code = "AU"
+country_name = "Australia"
+primary_domain = "social.au"
+operating_entity_name = "Sovereign Social Australia Pty Ltd"
+steward_guardian_entity = "Sovereign Digital Commons Australia Ltd (CLG)"
+
+[countries.au.infrastructure]
+data_residency_enforced = true
+allowed_cloud_regions = ["ap-southeast-2", "ap-southeast-4"] # Sydney & Melbourne ONLY
+edge_cdn_regions = ["ap-southeast-2", "ap-southeast-4", "ap-southeast-Perth"]
+media_capability_token_ttl_seconds = 900
+
+[countries.au.tax_and_billing]
+currency = "AUD"
+corporate_tax_rate_standard = 0.30
+corporate_tax_rate_base_entity = 0.25
+indirect_tax_name = "GST"
+indirect_tax_rate = 0.10
+digital_ad_infrastructure_levy_rate = 0.0275 # 2.75% public journalism & digital commons levy
+business_id_label = "ABN"
+business_id_regex = "^\\d{11}$"
+require_verified_business_id_for_ads = true
+
+[countries.au.compliance_and_governance]
+privacy_framework = "Australian Privacy Principles (Privacy Act 1988)"
+online_safety_regulator = "eSafety Commissioner (Online Safety Act 2021)"
+takedown_sla_hours = 24
+mandatory_warrant_scrutiny = true
+warrant_canary_url = "https://social.au/.well-known/warrant-canary.txt"
+
+# ------------------------------------------------------------------------------
+# UNITED KINGDOM SOVEREIGN DEPLOYMENT (sovereign-net-uk)
+# ------------------------------------------------------------------------------
+[countries.uk]
+country_code = "UK"
+country_name = "United Kingdom"
+primary_domain = "social.uk"
+operating_entity_name = "Sovereign Social UK Ltd"
+steward_guardian_entity = "Sovereign Digital Commons UK Foundation"
+
+[countries.uk.infrastructure]
+data_residency_enforced = true
+allowed_cloud_regions = ["eu-west-2"] # London ONLY
+edge_cdn_regions = ["eu-west-2"]
+media_capability_token_ttl_seconds = 900
+
+[countries.uk.tax_and_billing]
+currency = "GBP"
+corporate_tax_rate_standard = 0.25
+corporate_tax_rate_base_entity = 0.19
+indirect_tax_name = "VAT"
+indirect_tax_rate = 0.20
+digital_ad_infrastructure_levy_rate = 0.02 # 2.0% UK Digital Services / Public Media Levy
+business_id_label = "Companies House Number"
+business_id_regex = "^([0-9]{8}|[A-Z]{2}[0-9]{6})$"
+require_verified_business_id_for_ads = true
+
+[countries.uk.compliance_and_governance]
+privacy_framework = "UK GDPR & Data Protection Act 2018"
+online_safety_regulator = "Ofcom (Online Safety Act 2023)"
+takedown_sla_hours = 24
+mandatory_warrant_scrutiny = true
+warrant_canary_url = "https://social.uk/.well-known/warrant-canary.txt"
+
+# ------------------------------------------------------------------------------
+# CANADA SOVEREIGN DEPLOYMENT (sovereign-net-ca)
+# ------------------------------------------------------------------------------
+[countries.ca]
+country_code = "CA"
+country_name = "Canada"
+primary_domain = "social.ca"
+operating_entity_name = "Sovereign Social Canada Inc."
+steward_guardian_entity = "Sovereign Digital Commons Canada Non-Profit"
+
+[countries.ca.infrastructure]
+data_residency_enforced = true
+allowed_cloud_regions = ["ca-central-1", "ca-west-1"] # Montreal & Calgary ONLY
+edge_cdn_regions = ["ca-central-1", "ca-west-1"]
+media_capability_token_ttl_seconds = 900
+
+[countries.ca.tax_and_billing]
+currency = "CAD"
+corporate_tax_rate_standard = 0.265 # Combined Federal + Provincial average
+corporate_tax_rate_base_entity = 0.122
+indirect_tax_name = "GST/HST"
+indirect_tax_rate = 0.05 # Base federal GST (provincial HST calculated dynamically by province)
+digital_ad_infrastructure_levy_rate = 0.03 # 3.0% Digital Services / Local News Levy
+business_id_label = "CRA Business Number (BN)"
+business_id_regex = "^\\d{9}(RT|RC|RP)\\d{4}$"
+require_verified_business_id_for_ads = true
+
+[countries.ca.compliance_and_governance]
+privacy_framework = "PIPEDA & Quebec Law 25"
+online_safety_regulator = "CRTC / Digital Safety Commission"
+takedown_sla_hours = 24
+mandatory_warrant_scrutiny = true
+warrant_canary_url = "https://social.ca/.well-known/warrant-canary.txt"

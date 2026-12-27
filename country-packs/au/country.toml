@@ -1,0 +1,42 @@
+# Sovereign country pack generated from root country.toml
+# National deployment: sovereign-net-au
+
+[default]
+protocol_version = "1.0.0"
+license_model = "AGPLv3-Zero-Royalty-Steward"
+offshore_ip_royalty_rate = 0.0
+zero_behavioral_telemetry = true
+client_side_face_cloaking = true
+zero_ip_log_retention = true
+
+[countries.au]
+country_code = "AU"
+country_name = "Australia"
+primary_domain = "social.au"
+operating_entity_name = "Sovereign Social Australia Pty Ltd"
+steward_guardian_entity = "Sovereign Digital Commons Australia Ltd (CLG)"
+
+[countries.au.infrastructure]
+data_residency_enforced = true
+allowed_cloud_regions = ["ap-southeast-2", "ap-southeast-4"]
+edge_cdn_regions = ["ap-southeast-2", "ap-southeast-4", "ap-southeast-Perth"]
+media_capability_token_ttl_seconds = 900
+
+[countries.au.tax_and_billing]
+currency = "AUD"
+corporate_tax_rate_standard = 0.3
+corporate_tax_rate_base_entity = 0.25
+indirect_tax_name = "GST"
+indirect_tax_rate = 0.1
+digital_ad_infrastructure_levy_rate = 0.0275
+business_id_label = "ABN"
+business_id_regex = "^\\d{11}$"
+require_verified_business_id_for_ads = true
+
+[countries.au.compliance_and_governance]
+privacy_framework = "Australian Privacy Principles (Privacy Act 1988)"
+online_safety_regulator = "eSafety Commissioner (Online Safety Act 2021)"
+takedown_sla_hours = 24
+mandatory_warrant_scrutiny = true
+warrant_canary_url = "https://social.au/.well-known/warrant-canary.txt"
+

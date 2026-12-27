@@ -1,0 +1,19 @@
+{
+  "name": "sovereign-net-core",
+  "private": true,
+  "version": "0.1.0",
+  "description": "SovereignNet monorepo client workspace",
+  "license": "AGPL-3.0-or-later",
+  "workspaces": [
+    "apps/web-client"
+  ],
+  "overrides": {
+    "postcss": "8.5.35"
+  },
+  "scripts": {
+    "dev": "npm run dev --workspace apps/web-client",
+    "build": "npm run build --workspace apps/web-client",
+    "typecheck": "npm run typecheck --workspace apps/web-client",
+    "lint:invariants": "bash scripts/lint-invariants/run-all.sh"
+  }
+}

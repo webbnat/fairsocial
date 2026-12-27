@@ -1,0 +1,37 @@
+name: Spawn national SovereignNet repositories
+
+on:
+  workflow_dispatch:
+    inputs:
+      country:
+        description: Country pack code (au, uk, ca)
+        required: true
+        default: au
+  push:
+    branches: [main]
+    paths:
+      - country.toml
+      - country-packs/**
+      - scripts/spawn-country-repo.sh
+
+jobs:
+  spawn:
+    name: Generate sovereign-net-${{ github.event.inputs.country || 'packs' }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        country: [au, uk, ca]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scaffold national repository tree
+        run: |
+          chmod +x scripts/spawn-country-repo.sh
+          ./scripts/spawn-country-repo.sh "${{ matrix.country }}" "$RUNNER_TEMP/sovereign-net-${{ matrix.country }}"
+          test -f "$RUNNER_TEMP/sovereign-net-${{ matrix.country }}/country.toml"
+          python3 -c '
+          import tomllib, pathlib, os
+          p = pathlib.Path(os.environ["RUNNER_TEMP"]) / "sovereign-net-${{ matrix.country }}" / "country.toml"
+          data = tomllib.loads(p.read_text())
+          assert data["default"]["offshore_ip_royalty_rate"] == 0.0
+          print("PASS: spawned", p)
+          '

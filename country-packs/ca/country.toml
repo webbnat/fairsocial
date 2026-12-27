@@ -1,0 +1,42 @@
+# Sovereign country pack generated from root country.toml
+# National deployment: sovereign-net-ca
+
+[default]
+protocol_version = "1.0.0"
+license_model = "AGPLv3-Zero-Royalty-Steward"
+offshore_ip_royalty_rate = 0.0
+zero_behavioral_telemetry = true
+client_side_face_cloaking = true
+zero_ip_log_retention = true
+
+[countries.ca]
+country_code = "CA"
+country_name = "Canada"
+primary_domain = "social.ca"
+operating_entity_name = "Sovereign Social Canada Inc."
+steward_guardian_entity = "Sovereign Digital Commons Canada Non-Profit"
+
+[countries.ca.infrastructure]
+data_residency_enforced = true
+allowed_cloud_regions = ["ca-central-1", "ca-west-1"]
+edge_cdn_regions = ["ca-central-1", "ca-west-1"]
+media_capability_token_ttl_seconds = 900
+
+[countries.ca.tax_and_billing]
+currency = "CAD"
+corporate_tax_rate_standard = 0.265
+corporate_tax_rate_base_entity = 0.122
+indirect_tax_name = "GST/HST"
+indirect_tax_rate = 0.05
+digital_ad_infrastructure_levy_rate = 0.03
+business_id_label = "CRA Business Number (BN)"
+business_id_regex = "^\\d{9}(RT|RC|RP)\\d{4}$"
+require_verified_business_id_for_ads = true
+
+[countries.ca.compliance_and_governance]
+privacy_framework = "PIPEDA & Quebec Law 25"
+online_safety_regulator = "CRTC / Digital Safety Commission"
+takedown_sla_hours = 24
+mandatory_warrant_scrutiny = true
+warrant_canary_url = "https://social.ca/.well-known/warrant-canary.txt"
+

@@ -1,0 +1,20 @@
+[package]
+name = "matrix-mls-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "IETF MLS RFC 9420 style group state, application encryption, and sealed sender envelopes"
+repository.workspace = true
+
+[dependencies]
+chacha20poly1305.workspace = true
+ed25519-dalek.workspace = true
+hex.workspace = true
+hkdf.workspace = true
+rand.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+x25519-dalek.workspace = true
+zeroize.workspace = true

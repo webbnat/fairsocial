@@ -1,0 +1,4 @@
+country: uk
+region: eu-west-2
+allowedRegions:
+  - eu-west-2

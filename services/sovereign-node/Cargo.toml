@@ -1,0 +1,34 @@
+[package]
+name = "sovereign-node"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Unified Axum server for SovereignNet federation, ads, tax, media capabilities, and messaging metadata"
+repository.workspace = true
+
+[[bin]]
+name = "sovereign-node"
+path = "src/main.rs"
+
+[dependencies]
+activitypub-core.workspace = true
+anyhow.workspace = true
+archive-migrator-wasm.workspace = true
+axum.workspace = true
+contextual-ad-engine.workspace = true
+ed25519-dalek.workspace = true
+hex.workspace = true
+local-billing-tax.workspace = true
+matrix-mls-engine.workspace = true
+media-cloak-wasm.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+zk-social-graph.workspace = true
+
+[dev-dependencies]
+tower.workspace = true
+http-body-util.workspace = true

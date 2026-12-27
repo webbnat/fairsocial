@@ -1,0 +1,5 @@
+country: ca
+region: ca-central-1
+allowedRegions:
+  - ca-central-1
+  - ca-west-1

@@ -1,0 +1,54 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/activitypub-core",
+    "crates/matrix-mls-engine",
+    "crates/media-cloak-wasm",
+    "crates/archive-migrator-wasm",
+    "crates/zk-social-graph",
+    "crates/contextual-ad-engine",
+    "crates/local-billing-tax",
+    "services/sovereign-node",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+repository = "https://github.com/sovereign-net-core/sovereign-net-core"
+
+[workspace.dependencies]
+activitypub-core = { path = "crates/activitypub-core" }
+matrix-mls-engine = { path = "crates/matrix-mls-engine" }
+media-cloak-wasm = { path = "crates/media-cloak-wasm" }
+archive-migrator-wasm = { path = "crates/archive-migrator-wasm" }
+zk-social-graph = { path = "crates/zk-social-graph" }
+contextual-ad-engine = { path = "crates/contextual-ad-engine" }
+local-billing-tax = { path = "crates/local-billing-tax" }
+
+anyhow = "1"
+base64 = "0.22"
+chacha20poly1305 = "0.10"
+ed25519-dalek = { version = "2", features = ["rand_core"] }
+hex = "0.4"
+hkdf = "0.12"
+hmac = "0.12"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+rand = "0.8"
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+thiserror = "2"
+toml = "0.8"
+x25519-dalek = { version = "2", features = ["static_secrets"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+zeroize = { version = "1", features = ["derive"] }
+
+axum = { version = "0.8", features = ["macros"] }
+tokio = { version = "1", features = ["full"] }
+tower = { version = "0.5", features = ["util"] }
+tower-http = { version = "0.6", features = ["cors", "trace"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+http-body-util = "0.1"

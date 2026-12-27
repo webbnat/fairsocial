@@ -1,0 +1,15 @@
+[package]
+name = "activitypub-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "ActivityPub S2S/C2S models, federation discovery, and Ed25519 steward-ownership attestation"
+repository.workspace = true
+
+[dependencies]
+ed25519-dalek.workspace = true
+hex.workspace = true
+local-billing-tax.workspace = true
+serde.workspace = true
+sha2.workspace = true
+thiserror.workspace = true

@@ -1,0 +1,24 @@
+[package]
+name = "archive-migrator-wasm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Local Facebook, Instagram, and WhatsApp ZIP importer with tracker stripping, photo cloaking, and PSI contact matching"
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+hex.workspace = true
+hmac.workspace = true
+media-cloak-wasm.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+image.workspace = true

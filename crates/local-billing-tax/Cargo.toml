@@ -1,0 +1,16 @@
+[package]
+name = "local-billing-tax"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Domestic currency billing, GST/VAT, corporate tax reserve, ad levy, and zero offshore royalty enforcement"
+repository.workspace = true
+
+[dependencies]
+regex.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

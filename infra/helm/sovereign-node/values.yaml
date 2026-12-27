@@ -1,0 +1,10 @@
+country: au
+region: ap-southeast-2
+replicaCount: 2
+image:
+  repository: sovereign-net/sovereign-node
+  tag: "0.1.0"
+service:
+  port: 8080
+residency:
+  enforced: true

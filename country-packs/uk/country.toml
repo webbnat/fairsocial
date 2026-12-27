@@ -1,0 +1,42 @@
+# Sovereign country pack generated from root country.toml
+# National deployment: sovereign-net-uk
+
+[default]
+protocol_version = "1.0.0"
+license_model = "AGPLv3-Zero-Royalty-Steward"
+offshore_ip_royalty_rate = 0.0
+zero_behavioral_telemetry = true
+client_side_face_cloaking = true
+zero_ip_log_retention = true
+
+[countries.uk]
+country_code = "UK"
+country_name = "United Kingdom"
+primary_domain = "social.uk"
+operating_entity_name = "Sovereign Social UK Ltd"
+steward_guardian_entity = "Sovereign Digital Commons UK Foundation"
+
+[countries.uk.infrastructure]
+data_residency_enforced = true
+allowed_cloud_regions = ["eu-west-2"]
+edge_cdn_regions = ["eu-west-2"]
+media_capability_token_ttl_seconds = 900
+
+[countries.uk.tax_and_billing]
+currency = "GBP"
+corporate_tax_rate_standard = 0.25
+corporate_tax_rate_base_entity = 0.19
+indirect_tax_name = "VAT"
+indirect_tax_rate = 0.2
+digital_ad_infrastructure_levy_rate = 0.02
+business_id_label = "Companies House Number"
+business_id_regex = "^([0-9]{8}|[A-Z]{2}[0-9]{6})$"
+require_verified_business_id_for_ads = true
+
+[countries.uk.compliance_and_governance]
+privacy_framework = "UK GDPR & Data Protection Act 2018"
+online_safety_regulator = "Ofcom (Online Safety Act 2023)"
+takedown_sla_hours = 24
+mandatory_warrant_scrutiny = true
+warrant_canary_url = "https://social.uk/.well-known/warrant-canary.txt"
+

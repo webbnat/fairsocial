@@ -1,0 +1,68 @@
+name: Privacy, Zero-Surveillance & Sovereign Region CI Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  banned-sdks-and-telemetry-audit:
+    name: Enforce Zero Third-Party Trackers & Zero Behavioral Telemetry
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Scan Lockfiles for Banned Ad-Tech, Analytics & Telemetry SDKs
+        run: |
+          BANNED_PACKAGES="firebase|segment|mixpanel|appsflyer|amplitude|google-analytics|facebook-sdk|hotjar|fullstory|datadog-rum"
+          if grep -E -i "$BANNED_PACKAGES" Cargo.lock package-lock.json 2>/dev/null; then
+            echo "ERROR: Prohibited third-party tracking/analytics SDK detected!"
+            exit 1
+          fi
+          echo "PASS: Zero banned third-party SDKs found."
+
+      - name: Scan SQL Migrations & Rust Models for Prohibited Surveillance Columns
+        run: |
+          BANNED_COLUMNS="ip_address|dwell_time|scroll_velocity|scroll_depth|psychographic|personality_vector|face_embedding|device_fingerprint"
+          if grep -E -i -r "$BANNED_COLUMNS" crates/ services/ 2>/dev/null; then
+            echo "ERROR: Prohibited behavioral telemetry or biometric storage identifier detected!"
+            exit 1
+          fi
+          echo "PASS: Zero surveillance or biometric storage schemas detected."
+
+  terraform-region-lock-check:
+    name: Verify Domestic Data Residency & Cloud Region Pinning
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate Country Packs & Terraform Region Constraints
+        run: |
+          python3 -c '
+          import tomllib, pathlib
+          data = tomllib.loads(pathlib.Path("country.toml").read_text())
+          for code, cfg in data["countries"].items():
+              assert cfg["infrastructure"]["data_residency_enforced"] is True, f"{code}: data residency must be true"
+              assert len(cfg["infrastructure"]["allowed_cloud_regions"]) >= 1, f"{code}: missing allowed regions"
+              assert cfg["tax_and_billing"]["indirect_tax_rate"] >= 0, f"{code}: invalid tax rate"
+          assert data["default"]["offshore_ip_royalty_rate"] == 0.0, "Offshore IP royalty must be 0.0"
+          print("PASS: All country.toml sovereignty and zero-royalty invariants verified.")
+          '
+
+  adversarial-face-cloak-and-crypto-tests:
+    name: Run Adversarial Face-Cloak & Zero-Knowledge Graph Test Suite
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run Rust Workspace Unit & Adversarial Privacy Tests
+        run: |
+          if [ -f "Cargo.toml" ]; then
+            cargo test --workspace --locked
+          else
+            echo "Workspace scaffold pending Phase 1 agent execution."
+          fi

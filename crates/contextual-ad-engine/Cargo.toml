@@ -1,0 +1,13 @@
+[package]
+name = "contextual-ad-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Zero-PII contextual ad slot auctions matched to explicit region and topic boards"
+repository.workspace = true
+
+[dependencies]
+local-billing-tax.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
