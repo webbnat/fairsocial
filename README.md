@@ -1,8 +1,12 @@
-# SovereignNet (`sovereign-net-core`)
+# FairSocial (`fairsocial`)
 
 Open-source, steward-owned, **zero-surveillance** federated social and encrypted messaging network. Everyday use is free. Local businesses fund the network through **contextual advertising** billed in domestic currency, with GST/VAT, corporate tax reserves, a digital-ad infrastructure levy, and **`$0` offshore IP royalties**.
 
+Source: [https://github.com/webbnat/fairsocial](https://github.com/webbnat/fairsocial)
+
 License: **AGPL-3.0-or-later** plus the Zero-Royalty Steward License addendum in [LICENSE](LICENSE).
+
+National instances share `protocol_id = "fairsocial"` while each country pack sets its own `display_name` and optional `local_names` (BCP-47). Australia can present as FairSocial Australia, Canada can present a French local name, and the nodes still federate on the same protocol.
 
 ## Architecture
 
@@ -11,20 +15,20 @@ License: **AGPL-3.0-or-later** plus the Zero-Royalty Steward License addendum in
                                   |
           +-----------------------+------------------------+
           |                       |                        |
-   apps/web-client        services/sovereign-node     infra/terraform-sovereign
+   apps/web-client        services/fairsocial-node     infra/terraform-fairsocial
    Next.js UI             Axum + Tokio                region-locked compute
           |                       |                        |
           |         +-------------+--------------+         |
           |         |             |              |         |
    media-cloak-wasm |   activitypub-core   contextual-ad-engine
    archive-migrator |   matrix-mls-engine  local-billing-tax
-   zk-social-graph  |                      helm/sovereign-node
+   zk-social-graph  |                      helm/fairsocial-node
                     |
-         /.well-known/sovereign-node.json
+         /.well-known/fairsocial-node.json
          Ed25519 steward attestation + residency
 ```
 
-National nodes (`social.au`, `social.uk`, `social.ca`) discover each other through `/.well-known/sovereign-node.json`, verify steward-ownership signatures, and keep citizen media in the author's home country.
+National nodes (`social.au`, `social.uk`, `social.ca`) discover each other through `/.well-known/fairsocial-node.json` and `/.well-known/nodeinfo`, verify steward-ownership signatures and the shared `fairsocial` protocol id, publish their local `display_name`, and keep citizen media in the author's home country.
 
 ## Invariants
 
@@ -32,15 +36,15 @@ National nodes (`social.au`, `social.uk`, `social.ca`) discover each other throu
 2. **Anti-facial-recognition media** — client-side EXIF/PRNU strip + adversarial cloak; media URLs need short-lived capability tokens.
 3. **Zero-knowledge graph and E2EE** — XChaCha20-Poly1305 friend lists; MLS-style group messaging with sealed sender; no network-address retention.
 4. **Contextual ads and local tax** — auctions keyed only by `(region, topic)`; domestic GST/VAT, levy, corporate reserve, zero royalty.
-5. **Country packs** — `scripts/spawn-country-repo.sh` generates `sovereign-net-<cc>` trees.
+5. **Country packs** — `scripts/spawn-country-repo.sh` generates `fairsocial-<cc>` trees.
 
 ## Quickstart
 
 ```bash
 # Rust node (Australia pack by default)
 cargo test --workspace --locked
-SOVEREIGN_COUNTRY=au cargo run -p sovereign-node
-# http://127.0.0.1:8080/.well-known/sovereign-node.json
+FAIRSOCIAL_COUNTRY=au cargo run -p fairsocial-node
+# http://127.0.0.1:8080/.well-known/fairsocial-node.json
 
 # Web client
 npm install
@@ -53,17 +57,17 @@ npm run dev
 
 ## Country-pack deployment
 
-| Pack | Domain | Regions | Currency | Indirect tax | Business ID |
-| ---- | ------ | ------- | -------- | ------------ | ----------- |
-| `au` | social.au | ap-southeast-2, ap-southeast-4 | AUD | 10% GST | ABN |
-| `uk` | social.uk | eu-west-2 | GBP | 20% VAT | Companies House |
-| `ca` | social.ca | ca-central-1, ca-west-1 | CAD | 5% GST/HST | CRA BN |
+| Pack | Display name | Domain | Regions | Currency | Indirect tax | Business ID |
+| ---- | ------------ | ------ | ------- | -------- | ------------ | ----------- |
+| `au` | FairSocial Australia | social.au | ap-southeast-2, ap-southeast-4 | AUD | 10% GST | ABN |
+| `uk` | FairSocial UK | social.uk | eu-west-2 | GBP | 20% VAT | Companies House |
+| `ca` | FairSocial Canada | social.ca | ca-central-1, ca-west-1 | CAD | 5% GST/HST | CRA BN |
 
 ```bash
-./scripts/spawn-country-repo.sh au ../sovereign-net-au
-cd infra/terraform-sovereign
+./scripts/spawn-country-repo.sh au ../fairsocial-au
+cd infra/terraform-fairsocial
 terraform plan -var-file=countries/au.tfvars
-helm upgrade --install sovereign-node infra/helm/sovereign-node -f infra/helm/sovereign-node/values-au.yaml
+helm upgrade --install fairsocial-node infra/helm/fairsocial-node -f infra/helm/fairsocial-node/values-au.yaml
 ```
 
 Root [`country.toml`](country.toml) is the CI source of truth. Per-country copies live under [`country-packs/`](country-packs/).

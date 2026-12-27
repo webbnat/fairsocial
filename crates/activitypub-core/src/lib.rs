@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! ActivityPub models for feeds, carousels, groups, events, and marketplace
-//! listings, plus `/.well-known/sovereign-node.json` discovery and steward
-//! attestation verification.
+//! listings, plus `/.well-known/fairsocial-node.json` discovery, nodeinfo,
+//! and steward attestation verification.
 
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
-use local_billing_tax::CountryConfig;
+use local_billing_tax::{CountryConfig, DefaultConfig};
+use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use thiserror::Error;
@@ -19,6 +20,10 @@ pub enum FederationError {
     Residency,
     #[error("malformed key material")]
     Key,
+    #[error("peer protocol_id '{0}' is not fairsocial")]
+    Protocol(String),
+    #[error("peer is missing a local display_name")]
+    DisplayName,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -94,8 +99,11 @@ pub struct DataResidencyCertificate {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-pub struct SovereignNodeDocument {
+pub struct FairSocialNodeDocument {
+    pub protocol_id: String,
     pub protocol_version: String,
+    pub display_name: String,
+    pub local_names: BTreeMap<String, String>,
     pub country_code: String,
     pub primary_domain: String,
     pub activitypub_inbox: String,
@@ -105,6 +113,32 @@ pub struct SovereignNodeDocument {
     pub steward_attestation: StewardAttestation,
     pub data_residency: DataResidencyCertificate,
     pub warrant_canary_url: String,
+    pub nodeinfo_url: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct NodeInfoSoftware {
+    pub name: String,
+    pub version: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct NodeInfoDocument {
+    pub version: String,
+    pub software: NodeInfoSoftware,
+    pub protocols: Vec<String>,
+    pub open_registrations: bool,
+    pub metadata: NodeInfoMetadata,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct NodeInfoMetadata {
+    pub protocol_id: String,
+    pub display_name: String,
+    pub local_names: BTreeMap<String, String>,
+    pub country_code: String,
+    pub primary_domain: String,
+    pub federation_discovery: String,
 }
 
 pub fn note(id: &str, author: &str, content: &str) -> ActivityObject {
@@ -232,7 +266,7 @@ pub fn sign_steward_attestation(cfg: &CountryConfig, signing: &SigningKey) -> St
     }
 }
 
-pub fn verify_steward_attestation(doc: &SovereignNodeDocument) -> Result<(), FederationError> {
+pub fn verify_steward_attestation(doc: &FairSocialNodeDocument) -> Result<(), FederationError> {
     let att = &doc.steward_attestation;
     if att.signature_hex.is_empty() || att.verifying_key_hex.is_empty() {
         return Err(FederationError::MissingAttestation);
@@ -262,17 +296,26 @@ pub fn verify_steward_attestation(doc: &SovereignNodeDocument) -> Result<(), Fed
     if !doc.data_residency.enforced || doc.data_residency.allowed_cloud_regions.is_empty() {
         return Err(FederationError::Residency);
     }
+    if doc.protocol_id != "fairsocial" {
+        return Err(FederationError::Protocol(doc.protocol_id.clone()));
+    }
+    if doc.display_name.trim().is_empty() {
+        return Err(FederationError::DisplayName);
+    }
     Ok(())
 }
 
 pub fn well_known_document(
     cfg: &CountryConfig,
-    protocol_version: &str,
+    defaults: &DefaultConfig,
     signing: &SigningKey,
-) -> SovereignNodeDocument {
+) -> FairSocialNodeDocument {
     let vk_hex = hex::encode(signing.verifying_key().as_bytes());
-    SovereignNodeDocument {
-        protocol_version: protocol_version.into(),
+    FairSocialNodeDocument {
+        protocol_id: defaults.protocol_id.clone(),
+        protocol_version: defaults.protocol_version.clone(),
+        display_name: cfg.display_name.clone(),
+        local_names: cfg.local_names.clone(),
         country_code: cfg.country_code.clone(),
         primary_domain: cfg.primary_domain.clone(),
         activitypub_inbox: format!("https://{}/inbox", cfg.primary_domain),
@@ -286,30 +329,63 @@ pub fn well_known_document(
             country_code: cfg.country_code.clone(),
         },
         warrant_canary_url: cfg.compliance_and_governance.warrant_canary_url.clone(),
+        nodeinfo_url: format!("https://{}/.well-known/nodeinfo", cfg.primary_domain),
+    }
+}
+
+pub fn nodeinfo_document(cfg: &CountryConfig, defaults: &DefaultConfig) -> NodeInfoDocument {
+    NodeInfoDocument {
+        version: "2.0".into(),
+        software: NodeInfoSoftware {
+            name: "fairsocial".into(),
+            version: defaults.protocol_version.clone(),
+        },
+        protocols: vec!["activitypub".into()],
+        open_registrations: true,
+        metadata: NodeInfoMetadata {
+            protocol_id: defaults.protocol_id.clone(),
+            display_name: cfg.display_name.clone(),
+            local_names: cfg.local_names.clone(),
+            country_code: cfg.country_code.clone(),
+            primary_domain: cfg.primary_domain.clone(),
+            federation_discovery: format!(
+                "https://{}/.well-known/fairsocial-node.json",
+                cfg.primary_domain
+            ),
+        },
     }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct FederationHandshake {
     pub accepted: bool,
+    pub protocol_id: String,
     pub local_domain: String,
+    pub local_display_name: String,
     pub peer_domain: String,
     pub peer_country: String,
+    pub peer_display_name: String,
     pub reason: String,
 }
 
 pub fn mutual_handshake(
-    local: &SovereignNodeDocument,
-    peer: &SovereignNodeDocument,
+    local: &FairSocialNodeDocument,
+    peer: &FairSocialNodeDocument,
 ) -> Result<FederationHandshake, FederationError> {
     verify_steward_attestation(local)?;
     verify_steward_attestation(peer)?;
+    if local.protocol_id != peer.protocol_id {
+        return Err(FederationError::Protocol(peer.protocol_id.clone()));
+    }
     Ok(FederationHandshake {
         accepted: true,
+        protocol_id: local.protocol_id.clone(),
         local_domain: local.primary_domain.clone(),
+        local_display_name: local.display_name.clone(),
         peer_domain: peer.primary_domain.clone(),
         peer_country: peer.country_code.clone(),
-        reason: "steward attestation and residency verified".into(),
+        peer_display_name: peer.display_name.clone(),
+        reason: "shared fairsocial protocol, steward attestation, and residency verified".into(),
     })
 }
 
@@ -335,20 +411,27 @@ mod tests {
         let file = load_country_file(PACK).unwrap();
         let au = country(&file, "au").unwrap();
         let uk = country(&file, "uk").unwrap();
-        let au_doc = well_known_document(au, &file.default.protocol_version, &keys());
+        let au_doc = well_known_document(au, &file.default, &keys());
         let uk_key = SigningKey::from_bytes(&[3u8; 32]);
-        let uk_doc = well_known_document(uk, &file.default.protocol_version, &uk_key);
+        let uk_doc = well_known_document(uk, &file.default, &uk_key);
         verify_steward_attestation(&au_doc).unwrap();
         let hs = mutual_handshake(&au_doc, &uk_doc).unwrap();
         assert!(hs.accepted);
         assert_eq!(hs.peer_domain, "social.uk");
+        assert_eq!(hs.protocol_id, "fairsocial");
+        assert_eq!(hs.local_display_name, "FairSocial Australia");
+        assert_eq!(hs.peer_display_name, "FairSocial UK");
+        let info = nodeinfo_document(au, &file.default);
+        assert_eq!(info.software.name, "fairsocial");
+        assert_eq!(info.metadata.display_name, "FairSocial Australia");
+        assert!(info.metadata.federation_discovery.ends_with("/.well-known/fairsocial-node.json"));
     }
 
     #[test]
     fn rejects_tampered_attestation() {
         let file = load_country_file(PACK).unwrap();
         let au = country(&file, "au").unwrap();
-        let mut doc = well_known_document(au, "1.0.0", &keys());
+        let mut doc = well_known_document(au, &file.default, &keys());
         doc.steward_attestation.guardian_entity = "Surveillance Broker LLC".into();
         assert!(verify_steward_attestation(&doc).is_err());
     }

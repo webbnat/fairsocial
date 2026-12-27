@@ -40,7 +40,7 @@ def main() -> int:
     packs = allowed_regions()
     # Core IaC is parameterized; per-country overlays must pin to that pack.
     errors: list[str] = []
-    tf_root = ROOT / "infra" / "terraform-sovereign"
+    tf_root = ROOT / "infra" / "terraform-fairsocial"
     helm_root = ROOT / "infra" / "helm"
     for code, allowed in packs.items():
         overlay = tf_root / "countries" / f"{code}.tfvars"
@@ -57,7 +57,7 @@ def main() -> int:
                     if re.match(r"^[a-z]{2}-[a-z]+-\d+$", region) or region.startswith("eu-") or region.startswith("ca-") or region.startswith("ap-"):
                         if region not in allowed:
                             errors.append(f"{overlay}: {region} not in {sorted(allowed)}")
-        helm_values = helm_root / "sovereign-node" / f"values-{code}.yaml"
+        helm_values = helm_root / "fairsocial-node" / f"values-{code}.yaml"
         if helm_values.exists():
             text = helm_values.read_text()
             for region in re.findall(r"region:\s*([a-z0-9-]+)", text):

@@ -1,18 +1,26 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { demoBrand, localizedDisplayName } from "../lib/brand";
 import "./globals.css";
 
+const title = localizedDisplayName(demoBrand, "en-AU");
+
 export const metadata: Metadata = {
-  title: "SovereignNet",
-  description: "Zero-surveillance federated social and encrypted messaging",
+  title,
+  description: "Zero-surveillance federated social and encrypted messaging on the FairSocial protocol",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en-AU">
       <body>
         <header>
-          <strong>SovereignNet</strong>
+          <div>
+            <strong>{title}</strong>
+            <div className="muted">
+              Protocol {demoBrand.protocolId} · {demoBrand.primaryDomain}
+            </div>
+          </div>
           <nav>
             <Link href="/">Feed</Link>
             <Link href="/groups">Groups</Link>

@@ -1,4 +1,4 @@
-# Contributing to SovereignNet
+# Contributing to FairSocial
 
 Thank you for helping build a zero-surveillance, steward-owned social and messaging network.
 

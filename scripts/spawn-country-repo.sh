@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Scaffold a standalone national repository from sovereign-net-core.
+# Scaffold a standalone national repository from fairsocial.
 # Usage: ./scripts/spawn-country-repo.sh au|uk|ca [output-dir]
 set -euo pipefail
 
@@ -19,7 +19,7 @@ if [[ ! -f "$PACK" ]]; then
 fi
 
 if [[ -z "$OUT" ]]; then
-  OUT="$ROOT/../sovereign-net-$CODE"
+  OUT="$ROOT/../fairsocial-$CODE"
 fi
 
 mkdir -p "$OUT"
@@ -43,17 +43,17 @@ PY
 )"
 
 cat > "$OUT/README.md" <<EOF
-# sovereign-net-$CODE
+# fairsocial-$CODE
 
-National SovereignNet deployment for \`$DOMAIN\`.
+National FairSocial deployment for \`$DOMAIN\`.
 
-This repository was generated from \`sovereign-net-core\` using \`country.toml\`.
+This repository was generated from \`fairsocial\` using \`country.toml\`.
 Data residency, tax, and steward-ownership settings are pinned to the $CODE pack.
 
 ## Run
 
 \`\`\`bash
-SOVEREIGN_COUNTRY=$CODE cargo run -p sovereign-node
+FAIRSOCIAL_COUNTRY=$CODE cargo run -p fairsocial-node
 \`\`\`
 EOF
 

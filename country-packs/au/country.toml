@@ -1,7 +1,8 @@
-# Sovereign country pack generated from root country.toml
-# National deployment: sovereign-net-au
+# FairSocial country pack generated from root country.toml
+# National deployment: fairsocial-au
 
 [default]
+protocol_id = "fairsocial"
 protocol_version = "1.0.0"
 license_model = "AGPLv3-Zero-Royalty-Steward"
 offshore_ip_royalty_rate = 0.0
@@ -12,9 +13,13 @@ zero_ip_log_retention = true
 [countries.au]
 country_code = "AU"
 country_name = "Australia"
+display_name = "FairSocial Australia"
 primary_domain = "social.au"
-operating_entity_name = "Sovereign Social Australia Pty Ltd"
-steward_guardian_entity = "Sovereign Digital Commons Australia Ltd (CLG)"
+operating_entity_name = "FairSocial Australia Pty Ltd"
+steward_guardian_entity = "FairSocial Digital Commons Australia Ltd (CLG)"
+
+[countries.au.local_names]
+"en-AU" = "FairSocial Australia"
 
 [countries.au.infrastructure]
 data_residency_enforced = true

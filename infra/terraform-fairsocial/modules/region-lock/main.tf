@@ -35,7 +35,7 @@ resource "aws_db_instance" "primary" {
   engine                 = "postgres"
   instance_class         = "db.t4g.medium"
   allocated_storage      = 50
-  username               = "sovereign"
+  username               = "fairsocial"
   password               = "change-me-via-sealed-secret"
   skip_final_snapshot    = true
   publicly_accessible    = false

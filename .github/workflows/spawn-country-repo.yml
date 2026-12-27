@@ -1,4 +1,4 @@
-name: Spawn national SovereignNet repositories
+name: Spawn national FairSocial repositories
 
 on:
   workflow_dispatch:
@@ -16,7 +16,7 @@ on:
 
 jobs:
   spawn:
-    name: Generate sovereign-net-${{ github.event.inputs.country || 'packs' }}
+    name: Generate fairsocial-${{ github.event.inputs.country || 'packs' }}
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -26,11 +26,11 @@ jobs:
       - name: Scaffold national repository tree
         run: |
           chmod +x scripts/spawn-country-repo.sh
-          ./scripts/spawn-country-repo.sh "${{ matrix.country }}" "$RUNNER_TEMP/sovereign-net-${{ matrix.country }}"
-          test -f "$RUNNER_TEMP/sovereign-net-${{ matrix.country }}/country.toml"
+          ./scripts/spawn-country-repo.sh "${{ matrix.country }}" "$RUNNER_TEMP/fairsocial-${{ matrix.country }}"
+          test -f "$RUNNER_TEMP/fairsocial-${{ matrix.country }}/country.toml"
           python3 -c '
           import tomllib, pathlib, os
-          p = pathlib.Path(os.environ["RUNNER_TEMP"]) / "sovereign-net-${{ matrix.country }}" / "country.toml"
+          p = pathlib.Path(os.environ["RUNNER_TEMP"]) / "fairsocial-${{ matrix.country }}" / "country.toml"
           data = tomllib.loads(p.read_text())
           assert data["default"]["offshore_ip_royalty_rate"] == 0.0
           print("PASS: spawned", p)

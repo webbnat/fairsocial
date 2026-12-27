@@ -19,6 +19,10 @@ pub enum TaxError {
     RoyaltyNonZero(f64),
     #[error("amount must be non-negative")]
     NegativeAmount,
+    #[error("protocol_id must be fairsocial, got {0}")]
+    ProtocolId(String),
+    #[error("country '{0}' is missing display_name")]
+    MissingDisplayName(String),
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -29,6 +33,7 @@ pub struct CountryFile {
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct DefaultConfig {
+    pub protocol_id: String,
     pub protocol_version: String,
     pub license_model: String,
     pub offshore_ip_royalty_rate: f64,
@@ -41,12 +46,31 @@ pub struct DefaultConfig {
 pub struct CountryConfig {
     pub country_code: String,
     pub country_name: String,
+    pub display_name: String,
+    #[serde(default)]
+    pub local_names: BTreeMap<String, String>,
     pub primary_domain: String,
     pub operating_entity_name: String,
     pub steward_guardian_entity: String,
     pub infrastructure: InfraConfig,
     pub tax_and_billing: TaxConfig,
     pub compliance_and_governance: ComplianceConfig,
+}
+
+impl CountryConfig {
+    /// Resolve a localized brand. Falls back to `display_name` when the tag is absent.
+    pub fn localized_display_name(&self, language_tag: &str) -> &str {
+        if let Some(name) = self.local_names.get(language_tag) {
+            return name;
+        }
+        let prefix = language_tag.split('-').next().unwrap_or(language_tag);
+        for (tag, name) in &self.local_names {
+            if tag == prefix || tag.starts_with(&format!("{prefix}-")) {
+                return name;
+            }
+        }
+        &self.display_name
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -135,6 +159,14 @@ pub fn load_country_file(toml_text: &str) -> Result<CountryFile, TaxError> {
     let file: CountryFile = toml::from_str(toml_text)?;
     if file.default.offshore_ip_royalty_rate != 0.0 {
         return Err(TaxError::RoyaltyNonZero(file.default.offshore_ip_royalty_rate));
+    }
+    if file.default.protocol_id != "fairsocial" {
+        return Err(TaxError::ProtocolId(file.default.protocol_id));
+    }
+    for (code, cfg) in &file.countries {
+        if cfg.display_name.trim().is_empty() {
+            return Err(TaxError::MissingDisplayName(code.clone()));
+        }
     }
     Ok(file)
 }
@@ -236,6 +268,12 @@ mod tests {
     fn loads_zero_royalty_pack() {
         let file = load_country_file(PACK).unwrap();
         assert_eq!(file.default.offshore_ip_royalty_rate, 0.0);
+        assert_eq!(file.default.protocol_id, "fairsocial");
+        assert_eq!(country(&file, "au").unwrap().display_name, "FairSocial Australia");
+        assert_eq!(
+            country(&file, "ca").unwrap().localized_display_name("fr-CA"),
+            "FairSocial Canada — réseau national"
+        );
         assert!(file.countries.contains_key("au"));
         assert!(file.countries.contains_key("uk"));
         assert!(file.countries.contains_key("ca"));

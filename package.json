@@ -1,8 +1,8 @@
 {
-  "name": "sovereign-net-core",
+  "name": "fairsocial",
   "private": true,
   "version": "0.1.0",
-  "description": "SovereignNet monorepo client workspace",
+  "description": "FairSocial monorepo client workspace",
   "license": "AGPL-3.0-or-later",
   "workspaces": [
     "apps/web-client"

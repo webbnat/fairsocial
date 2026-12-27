@@ -1,9 +1,9 @@
-# Sovereign Terraform
+# FairSocial Terraform
 
-Region-locked infrastructure for a national SovereignNet deployment.
+Region-locked infrastructure for a national FairSocial deployment.
 
 ```bash
-cd infra/terraform-sovereign
+cd infra/terraform-fairsocial
 terraform init
 terraform plan -var-file=countries/au.tfvars
 ```

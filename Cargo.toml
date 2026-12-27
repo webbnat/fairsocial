@@ -8,14 +8,14 @@ members = [
     "crates/zk-social-graph",
     "crates/contextual-ad-engine",
     "crates/local-billing-tax",
-    "services/sovereign-node",
+    "services/fairsocial-node",
 ]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
 license = "AGPL-3.0-or-later"
-repository = "https://github.com/sovereign-net-core/sovereign-net-core"
+repository = "https://github.com/webbnat/fairsocial"
 
 [workspace.dependencies]
 activitypub-core = { path = "crates/activitypub-core" }

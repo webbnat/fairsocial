@@ -662,11 +662,11 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 
 ================================================================================
 ZERO-ROYALTY STEWARD LICENSE ADDENDUM
-SovereignNet ("the Program") — AGPL-3.0-or-later with Steward-Ownership terms
+FairSocial ("the Program") — AGPL-3.0-or-later with Steward-Ownership terms
 ================================================================================
 
 This addendum supplements the GNU Affero General Public License v3.0 or later
-("AGPLv3") for the SovereignNet / sovereign-net-core Program. If a provision of
+("AGPLv3") for the FairSocial / fairsocial Program. If a provision of
 this addendum conflicts with AGPLv3 on a matter of copyright permission, AGPLv3
 controls. Steward-ownership, royalty, and surveillance restrictions below are
 additional conditions of the license grant.
@@ -687,7 +687,7 @@ additional conditions of the license grant.
    surveillance advertising.
 
 3. Zero-surveillance covenant
-   Operators of a public SovereignNet node must not add behavioral telemetry,
+   Operators of a public FairSocial node must not add behavioral telemetry,
    biometric template stores, device fingerprinting, or personality profiling
    to the Program or to data collected through a deployment of the Program.
    Client-side media cloaking and short-lived media capability tokens are

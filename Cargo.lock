@@ -390,6 +390,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "fairsocial-node"
+version = "0.1.0"
+dependencies = [
+ "activitypub-core",
+ "anyhow",
+ "archive-migrator-wasm",
+ "axum",
+ "contextual-ad-engine",
+ "ed25519-dalek",
+ "hex",
+ "http-body-util",
+ "local-billing-tax",
+ "matrix-mls-engine",
+ "media-cloak-wasm",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+ "tower-http",
+ "tracing",
+ "tracing-subscriber",
+ "zk-social-graph",
+]
+
+[[package]]
 name = "fdeflate"
 version = "0.3.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1075,31 +1100,6 @@ checksum = "6c82ecb6d3ec0fdcb95f7888314ae961077031c05fb6977ed0f27dab5433f17b"
 dependencies = [
  "libc",
  "windows-sys",
-]
-
-[[package]]
-name = "sovereign-node"
-version = "0.1.0"
-dependencies = [
- "activitypub-core",
- "anyhow",
- "archive-migrator-wasm",
- "axum",
- "contextual-ad-engine",
- "ed25519-dalek",
- "hex",
- "http-body-util",
- "local-billing-tax",
- "matrix-mls-engine",
- "media-cloak-wasm",
- "serde",
- "serde_json",
- "tokio",
- "tower",
- "tower-http",
- "tracing",
- "tracing-subscriber",
- "zk-social-graph",
 ]
 
 [[package]]

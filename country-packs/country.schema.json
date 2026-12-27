@@ -1,13 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://sovereignnet.local/country.schema.json",
-  "title": "SovereignNet country pack",
+  "$id": "https://github.com/webbnat/fairsocial/country.schema.json",
+  "title": "FairSocial country pack",
   "type": "object",
   "required": ["default", "countries"],
   "properties": {
     "default": {
       "type": "object",
       "required": [
+        "protocol_id",
         "protocol_version",
         "license_model",
         "offshore_ip_royalty_rate",
@@ -16,6 +17,7 @@
         "zero_ip_log_retention"
       ],
       "properties": {
+        "protocol_id": { "const": "fairsocial" },
         "protocol_version": { "type": "string" },
         "license_model": { "type": "string" },
         "offshore_ip_royalty_rate": { "const": 0.0 },
@@ -32,6 +34,7 @@
         "required": [
           "country_code",
           "country_name",
+          "display_name",
           "primary_domain",
           "operating_entity_name",
           "steward_guardian_entity",
@@ -42,6 +45,14 @@
         "properties": {
           "country_code": { "type": "string" },
           "country_name": { "type": "string" },
+          "display_name": { "type": "string", "minLength": 1 },
+          "local_names": {
+            "type": "object",
+            "additionalProperties": { "type": "string", "minLength": 1 },
+            "propertyNames": {
+              "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+            }
+          },
           "primary_domain": { "type": "string" },
           "operating_entity_name": { "type": "string" },
           "steward_guardian_entity": { "type": "string" },

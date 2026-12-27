@@ -1,10 +1,10 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: sovereign-node
+  name: fairsocial-node
 spec:
   selector:
-    app: sovereign-node
+    app: fairsocial-node
   ports:
     - port: {{ .Values.service.port | default 8080 }}
       targetPort: 8080

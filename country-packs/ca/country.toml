@@ -1,7 +1,8 @@
-# Sovereign country pack generated from root country.toml
-# National deployment: sovereign-net-ca
+# FairSocial country pack generated from root country.toml
+# National deployment: fairsocial-ca
 
 [default]
+protocol_id = "fairsocial"
 protocol_version = "1.0.0"
 license_model = "AGPLv3-Zero-Royalty-Steward"
 offshore_ip_royalty_rate = 0.0
@@ -12,9 +13,14 @@ zero_ip_log_retention = true
 [countries.ca]
 country_code = "CA"
 country_name = "Canada"
+display_name = "FairSocial Canada"
 primary_domain = "social.ca"
-operating_entity_name = "Sovereign Social Canada Inc."
-steward_guardian_entity = "Sovereign Digital Commons Canada Non-Profit"
+operating_entity_name = "FairSocial Canada Inc."
+steward_guardian_entity = "FairSocial Digital Commons Canada Non-Profit"
+
+[countries.ca.local_names]
+"en-CA" = "FairSocial Canada"
+"fr-CA" = "FairSocial Canada — réseau national"
 
 [countries.ca.infrastructure]
 data_residency_enforced = true

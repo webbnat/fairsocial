@@ -1,13 +1,13 @@
 [package]
-name = "sovereign-node"
+name = "fairsocial-node"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Unified Axum server for SovereignNet federation, ads, tax, media capabilities, and messaging metadata"
+description = "Unified Axum server for FairSocial federation, ads, tax, media capabilities, and messaging metadata"
 repository.workspace = true
 
 [[bin]]
-name = "sovereign-node"
+name = "fairsocial-node"
 path = "src/main.rs"
 
 [dependencies]

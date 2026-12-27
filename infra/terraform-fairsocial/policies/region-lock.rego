@@ -1,4 +1,4 @@
-package sovereign.regionlock
+package fairsocial.regionlock
 
 # Fail if any resource region is outside the country pack allow-list.
 deny[msg] {

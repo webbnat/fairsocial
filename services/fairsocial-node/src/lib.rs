@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! Unified SovereignNet node. In-memory demo state; production deployments pin
+//! Unified FairSocial node. In-memory demo state; production deployments pin
 //! storage to the country pack's allowed regions.
 
 use activitypub_core::{
-    carousel, event, feed, group, marketplace_offer, mutual_handshake, note, well_known_document,
-    FederationHandshake, SovereignNodeDocument,
+    carousel, event, feed, group, marketplace_offer, mutual_handshake, nodeinfo_document, note,
+    well_known_document, FairSocialNodeDocument, FederationHandshake, NodeInfoDocument,
 };
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
@@ -41,7 +41,7 @@ impl AppState {
             country_file,
             country_code: country_code.to_ascii_lowercase(),
             signing: SigningKey::from_bytes(&[11u8; 32]),
-            media_secret: b"sovereign-media-capability-secret".to_vec(),
+            media_secret: b"fairsocial-media-capability-secret".to_vec(),
             ads: Arc::new(Mutex::new(AdEngine::default())),
             graph_blobs: Arc::new(Mutex::new(Vec::new())),
             media: Arc::new(Mutex::new(HashMap::new())),
@@ -52,12 +52,12 @@ impl AppState {
         country(&self.country_file, &self.country_code).expect("country pack")
     }
 
-    pub fn well_known(&self) -> SovereignNodeDocument {
-        well_known_document(
-            self.cfg(),
-            &self.country_file.default.protocol_version,
-            &self.signing,
-        )
+    pub fn well_known(&self) -> FairSocialNodeDocument {
+        well_known_document(self.cfg(), &self.country_file.default, &self.signing)
+    }
+
+    pub fn nodeinfo(&self) -> NodeInfoDocument {
+        nodeinfo_document(self.cfg(), &self.country_file.default)
     }
 }
 
@@ -71,7 +71,10 @@ fn now_unix() -> u64 {
 pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/health", get(health))
-        .route("/.well-known/sovereign-node.json", get(well_known))
+        .route("/.well-known/fairsocial-node.json", get(well_known))
+        .route("/.well-known/nodeinfo", get(nodeinfo_index))
+        .route("/nodeinfo/2.0", get(nodeinfo))
+        .route("/api/v1/brand", get(brand))
         .route("/.well-known/warrant-canary.txt", get(canary))
         .route("/api/v1/feed", get(get_feed))
         .route("/api/v1/groups", get(get_groups))
@@ -93,16 +96,48 @@ pub fn router(state: AppState) -> Router {
 }
 
 async fn health() -> Json<serde_json::Value> {
-    Json(serde_json::json!({"ok": true, "service": "sovereign-node"}))
+    Json(serde_json::json!({"ok": true, "service": "fairsocial-node"}))
 }
 
-async fn well_known(State(state): State<AppState>) -> Json<SovereignNodeDocument> {
+async fn well_known(State(state): State<AppState>) -> Json<FairSocialNodeDocument> {
     Json(state.well_known())
+}
+
+async fn nodeinfo_index(State(state): State<AppState>) -> Json<serde_json::Value> {
+    Json(serde_json::json!({
+        "links": [{
+            "rel": "http://nodeinfo.diaspora.software/ns/schema/2.0",
+            "href": format!("https://{}/nodeinfo/2.0", state.cfg().primary_domain)
+        }]
+    }))
+}
+
+async fn nodeinfo(State(state): State<AppState>) -> Json<NodeInfoDocument> {
+    Json(state.nodeinfo())
+}
+
+#[derive(Deserialize)]
+struct BrandQuery {
+    lang: Option<String>,
+}
+
+async fn brand(State(state): State<AppState>, Query(q): Query<BrandQuery>) -> Json<serde_json::Value> {
+    let cfg = state.cfg();
+    let lang = q.lang.unwrap_or_else(|| "en".into());
+    Json(serde_json::json!({
+        "protocol_id": state.country_file.default.protocol_id,
+        "display_name": cfg.display_name,
+        "localized_display_name": cfg.localized_display_name(&lang),
+        "local_names": cfg.local_names,
+        "country_code": cfg.country_code,
+        "primary_domain": cfg.primary_domain
+    }))
 }
 
 async fn canary(State(state): State<AppState>) -> String {
     format!(
-        "SovereignNet warrant canary for {}.\nNo gag order requiring covert surveillance backdoors is in force.\n",
+        "FairSocial warrant canary for {} ({}).\nNo gag order requiring covert surveillance backdoors is in force.\n",
+        state.cfg().display_name,
         state.cfg().primary_domain
     )
 }
@@ -286,7 +321,7 @@ async fn get_media(
 
 async fn handshake(
     State(state): State<AppState>,
-    Json(peer): Json<SovereignNodeDocument>,
+    Json(peer): Json<FairSocialNodeDocument>,
 ) -> Result<Json<FederationHandshake>, (StatusCode, String)> {
     mutual_handshake(&state.well_known(), &peer).map(Json).map_err(|e| (StatusCode::FORBIDDEN, e.to_string()))
 }
@@ -357,10 +392,19 @@ mod tests {
     #[tokio::test]
     async fn well_known_and_feed() {
         let app = router(AppState::demo("au").unwrap());
-        let (status, doc) = json_get(app.clone(), "/.well-known/sovereign-node.json").await;
+        let (status, doc) = json_get(app.clone(), "/.well-known/fairsocial-node.json").await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(doc["primary_domain"], "social.au");
+        assert_eq!(doc["protocol_id"], "fairsocial");
+        assert_eq!(doc["display_name"], "FairSocial Australia");
         assert_eq!(doc["data_residency"]["enforced"], true);
+        let (status, info) = json_get(app.clone(), "/nodeinfo/2.0").await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(info["software"]["name"], "fairsocial");
+        assert_eq!(info["metadata"]["display_name"], "FairSocial Australia");
+        let (status, brand) = json_get(app.clone(), "/api/v1/brand?lang=en-AU").await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(brand["localized_display_name"], "FairSocial Australia");
         let (status, feed) = json_get(app, "/api/v1/feed").await;
         assert_eq!(status, StatusCode::OK);
         assert!(feed["total_items"].as_u64().unwrap() >= 1);
@@ -461,5 +505,8 @@ mod tests {
         let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(body["accepted"], true);
         assert_eq!(body["peer_domain"], "social.uk");
+        assert_eq!(body["protocol_id"], "fairsocial");
+        assert_eq!(body["peer_display_name"], "FairSocial UK");
+        assert_eq!(body["local_display_name"], "FairSocial Australia");
     }
 }

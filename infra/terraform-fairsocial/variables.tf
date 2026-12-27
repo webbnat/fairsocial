@@ -15,5 +15,5 @@ variable "allowed_cloud_regions" {
 
 variable "project" {
   type    = string
-  default = "sovereign-net"
+  default = "fairsocial"
 }

@@ -325,16 +325,16 @@ mod tests {
     fn strips_exif_and_changes_matcher() {
         let jpeg = jpeg_with_app1();
         assert!(jpeg_contains_exif(&jpeg));
-        let report = cloak_image(&jpeg, b"sovereign-cloak-seed").unwrap();
+        let report = cloak_image(&jpeg, b"fairsocial-cloak-seed").unwrap();
         assert!(report.metadata_stripped);
         assert!(!jpeg_contains_exif(&report.output_png));
-        let smooth = cloak_image(&sample_png_smooth(), b"sovereign-cloak-seed").unwrap();
+        let smooth = cloak_image(&sample_png_smooth(), b"fairsocial-cloak-seed").unwrap();
         assert!(
             smooth.psnr_db > 32.0,
             "cloak must stay visually close on photographic gradients, psnr={}",
             smooth.psnr_db
         );
-        let textured = cloak_image(&sample_png_with_texture(), b"sovereign-cloak-seed").unwrap();
+        let textured = cloak_image(&sample_png_with_texture(), b"fairsocial-cloak-seed").unwrap();
         assert!(
             textured.matcher_cosine < 0.25,
             "matcher cosine should fall below 0.25 after cloak, got {}",

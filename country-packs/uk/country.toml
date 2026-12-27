@@ -1,7 +1,8 @@
-# Sovereign country pack generated from root country.toml
-# National deployment: sovereign-net-uk
+# FairSocial country pack generated from root country.toml
+# National deployment: fairsocial-uk
 
 [default]
+protocol_id = "fairsocial"
 protocol_version = "1.0.0"
 license_model = "AGPLv3-Zero-Royalty-Steward"
 offshore_ip_royalty_rate = 0.0
@@ -12,9 +13,14 @@ zero_ip_log_retention = true
 [countries.uk]
 country_code = "UK"
 country_name = "United Kingdom"
+display_name = "FairSocial UK"
 primary_domain = "social.uk"
-operating_entity_name = "Sovereign Social UK Ltd"
-steward_guardian_entity = "Sovereign Digital Commons UK Foundation"
+operating_entity_name = "FairSocial UK Ltd"
+steward_guardian_entity = "FairSocial Digital Commons UK Foundation"
+
+[countries.uk.local_names]
+"en-GB" = "FairSocial UK"
+"cy-GB" = "FairSocial UK"
 
 [countries.uk.infrastructure]
 data_residency_enforced = true

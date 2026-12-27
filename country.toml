@@ -1,12 +1,16 @@
 # ==============================================================================
-# SOVEREIGN-NET COUNTRY PACK CONFIGURATION (country.toml)
+# FAIRSOCIAL COUNTRY PACK CONFIGURATION (country.toml)
 # Used by GitHub Actions & Terraform to generate executable national repos:
-#   - sovereign-net-au (Australia)
-#   - sovereign-net-uk (United Kingdom)
-#   - sovereign-net-ca (Canada)
+#   - fairsocial-au (Australia)
+#   - fairsocial-uk (United Kingdom)
+#   - fairsocial-ca (Canada)
+#
+# Each national instance may choose its own display_name and optional
+# local_names (BCP-47). Federation uses the shared protocol_id = "fairsocial".
 # ==============================================================================
 
 [default]
+protocol_id = "fairsocial"
 protocol_version = "1.0.0"
 license_model = "AGPLv3-Zero-Royalty-Steward"
 offshore_ip_royalty_rate = 0.00
@@ -15,14 +19,18 @@ client_side_face_cloaking = true
 zero_ip_log_retention = true
 
 # ------------------------------------------------------------------------------
-# AUSTRALIA SOVEREIGN DEPLOYMENT (sovereign-net-au)
+# AUSTRALIA NATIONAL DEPLOYMENT (fairsocial-au)
 # ------------------------------------------------------------------------------
 [countries.au]
 country_code = "AU"
 country_name = "Australia"
+display_name = "FairSocial Australia"
 primary_domain = "social.au"
-operating_entity_name = "Sovereign Social Australia Pty Ltd"
-steward_guardian_entity = "Sovereign Digital Commons Australia Ltd (CLG)"
+operating_entity_name = "FairSocial Australia Pty Ltd"
+steward_guardian_entity = "FairSocial Digital Commons Australia Ltd (CLG)"
+
+[countries.au.local_names]
+"en-AU" = "FairSocial Australia"
 
 [countries.au.infrastructure]
 data_residency_enforced = true
@@ -49,14 +57,19 @@ mandatory_warrant_scrutiny = true
 warrant_canary_url = "https://social.au/.well-known/warrant-canary.txt"
 
 # ------------------------------------------------------------------------------
-# UNITED KINGDOM SOVEREIGN DEPLOYMENT (sovereign-net-uk)
+# UNITED KINGDOM NATIONAL DEPLOYMENT (fairsocial-uk)
 # ------------------------------------------------------------------------------
 [countries.uk]
 country_code = "UK"
 country_name = "United Kingdom"
+display_name = "FairSocial UK"
 primary_domain = "social.uk"
-operating_entity_name = "Sovereign Social UK Ltd"
-steward_guardian_entity = "Sovereign Digital Commons UK Foundation"
+operating_entity_name = "FairSocial UK Ltd"
+steward_guardian_entity = "FairSocial Digital Commons UK Foundation"
+
+[countries.uk.local_names]
+"en-GB" = "FairSocial UK"
+"cy-GB" = "FairSocial UK"
 
 [countries.uk.infrastructure]
 data_residency_enforced = true
@@ -83,14 +96,19 @@ mandatory_warrant_scrutiny = true
 warrant_canary_url = "https://social.uk/.well-known/warrant-canary.txt"
 
 # ------------------------------------------------------------------------------
-# CANADA SOVEREIGN DEPLOYMENT (sovereign-net-ca)
+# CANADA NATIONAL DEPLOYMENT (fairsocial-ca)
 # ------------------------------------------------------------------------------
 [countries.ca]
 country_code = "CA"
 country_name = "Canada"
+display_name = "FairSocial Canada"
 primary_domain = "social.ca"
-operating_entity_name = "Sovereign Social Canada Inc."
-steward_guardian_entity = "Sovereign Digital Commons Canada Non-Profit"
+operating_entity_name = "FairSocial Canada Inc."
+steward_guardian_entity = "FairSocial Digital Commons Canada Non-Profit"
+
+[countries.ca.local_names]
+"en-CA" = "FairSocial Canada"
+"fr-CA" = "FairSocial Canada — réseau national"
 
 [countries.ca.infrastructure]
 data_residency_enforced = true

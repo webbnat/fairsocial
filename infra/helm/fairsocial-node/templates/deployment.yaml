@@ -1,30 +1,30 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: sovereign-node
+  name: fairsocial-node
   labels:
-    app: sovereign-node
+    app: fairsocial-node
     country: {{ .Values.country }}
 spec:
   replicas: {{ .Values.replicaCount | default 2 }}
   selector:
     matchLabels:
-      app: sovereign-node
+      app: fairsocial-node
   template:
     metadata:
       labels:
-        app: sovereign-node
+        app: fairsocial-node
         country: {{ .Values.country }}
     spec:
       nodeSelector:
         topology.kubernetes.io/region: {{ .Values.region | quote }}
       containers:
-        - name: sovereign-node
+        - name: fairsocial-node
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           env:
-            - name: SOVEREIGN_COUNTRY
+            - name: FAIRSOCIAL_COUNTRY
               value: {{ .Values.country | quote }}
-            - name: SOVEREIGN_REGION
+            - name: FAIRSOCIAL_REGION
               value: {{ .Values.region | quote }}
           ports:
             - containerPort: 8080
