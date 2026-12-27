@@ -19,6 +19,9 @@ nav a { padding: 6px 0; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
 .muted { color: var(--muted); }
 .ad { border-left: 3px solid var(--warn); }
+.badge { display: inline-block; background: #123524; color: var(--accent); border-radius: 999px; padding: 4px 10px; font-size: 0.9rem; }
+.media-slot { background: #101713; border: 1px dashed var(--line); border-radius: 8px; padding: 16px; margin: 8px 0 12px; color: var(--muted); }
+button:disabled { opacity: 0.55; cursor: default; }
 button, input, textarea, select { font: inherit; }
 button { background: var(--accent); color: #062012; border: 0; border-radius: 8px; padding: 8px 12px; cursor: pointer; }
 input, textarea, select { width: 100%; background: #101713; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin: 6px 0 12px; }

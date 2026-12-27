@@ -3,7 +3,7 @@ import { requireActor } from "../../../../lib/session";
 
 export const dynamic = "force-dynamic";
 
-const ALLOWED_PREFIXES = ["me", "feed", "marketplace", "groups", "chats", "moderation", "legal-compliance"];
+const ALLOWED_PREFIXES = ["me", "feed", "ads", "media", "marketplace", "groups", "chats", "moderation", "legal-compliance"];
 
 function allowedPath(slug: string[]) {
   return slug.length > 0 && ALLOWED_PREFIXES.includes(slug[0]) && slug.every((part) => part.length > 0 && part.length < 120);

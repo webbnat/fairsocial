@@ -1,13 +1,14 @@
 {
   "name": "web-client",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "license": "AGPL-3.0-or-later",
   "scripts": {
     "dev": "NEXT_TELEMETRY_DISABLED=1 next dev",
     "build": "NEXT_TELEMETRY_DISABLED=1 next build",
     "start": "NEXT_TELEMETRY_DISABLED=1 next start",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:ranker": "node --experimental-strip-types --no-warnings lib/localRanker.test.ts"
   },
   "dependencies": {
     "jszip": "^3.10.1",

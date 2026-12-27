@@ -73,11 +73,60 @@ impl ImpressionLedger {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct AdCandidate {
+    pub id: String,
+    pub business_name: String,
+    pub headline: String,
+    pub topics: Vec<String>,
+    pub region: String,
+    pub click_url: String,
+}
+
 #[derive(Debug, Default)]
 pub struct AdEngine {
     pub bids: Vec<AdBid>,
+    pub catalog: Vec<AdCandidate>,
     pub impressions: ImpressionLedger,
     pub tax_ledger: TaxLedger,
+}
+
+impl AdEngine {
+    pub fn seed_local_catalog(&mut self) {
+        if !self.catalog.is_empty() {
+            return;
+        }
+        self.catalog = vec![
+            AdCandidate {
+                id: "ad-mandurah-gardens".into(),
+                business_name: "Mandurah Native Gardens".into(),
+                headline: "Local natives for verge and courtyard plantings".into(),
+                topics: vec!["gardening".into(), "community".into()],
+                region: "WA-Perth".into(),
+                click_url: "https://social.au/local/mandurah-native-gardens".into(),
+            },
+            AdCandidate {
+                id: "ad-touring-tyres".into(),
+                business_name: "Peel Touring Tyres".into(),
+                headline: "All-terrain tyres fitted in Mandurah this week".into(),
+                topics: vec!["4wd".into(), "touring".into()],
+                region: "WA-Perth".into(),
+                click_url: "https://social.au/local/peel-touring-tyres".into(),
+            },
+            AdCandidate {
+                id: "ad-coastal-kayak".into(),
+                business_name: "Mandurah Estuary Kayaks".into(),
+                headline: "Sunrise estuary hire with local guides".into(),
+                topics: vec!["coastal".into(), "photography".into()],
+                region: "WA-Perth".into(),
+                click_url: "https://social.au/local/mandurah-estuary-kayaks".into(),
+            },
+        ];
+    }
+
+    pub fn list_candidates(&self) -> Vec<AdCandidate> {
+        self.catalog.clone()
+    }
 }
 
 impl AdEngine {

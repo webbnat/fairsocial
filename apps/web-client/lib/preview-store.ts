@@ -349,6 +349,55 @@ export async function handlePreviewApi(request: Request, slug: string[], actor: 
     });
   }
 
+  if (path === "feed/candidates" && method === "GET") {
+    const now = Math.floor(Date.now() / 1000);
+    const items = [
+      {
+        id: "feed-garden",
+        author: "alice@social.au",
+        topics: ["gardening", "community"],
+        created_at: now - 900,
+        summary: "Native seedlings ready for the Mandurah verge swap.",
+        media_url: null,
+        region: "WA-Perth",
+        visibility: "public",
+      },
+      {
+        id: "feed-4wd",
+        author: "perth-4wd@social.au",
+        topics: ["4wd", "touring"],
+        created_at: now - 1800,
+        summary: "Sunday run to Dwellingup. Marketplace listing for a roof rack is up.",
+        media_url: "/api/v1/media/feed-4wd?cap=required",
+        region: "WA-Perth",
+        visibility: "public",
+      },
+      {
+        id: "feed-coastal",
+        author: "alice@social.au",
+        topics: ["coastal", "photography"],
+        created_at: now - 3600,
+        summary: "Coastal morning in Mandurah. Photos cloaked on device.",
+        media_url: "/api/v1/media/feed-coastal?cap=required",
+        region: "WA-Perth",
+        visibility: "public",
+      },
+      ...db.posts
+        .filter((post) => post.visibility === "public")
+        .map((post) => ({
+          id: post.id,
+          author: post.author_handle,
+          topics: ["community"],
+          created_at: now,
+          summary: post.body,
+          media_url: null,
+          region: "WA-Perth",
+          visibility: "public" as const,
+        })),
+    ];
+    return json({ items, total: items.length, media_embedded: false });
+  }
+
   if (path === "marketplace" && method === "GET") {
     const category = url.searchParams.get("category");
     const region = url.searchParams.get("region");
@@ -664,6 +713,47 @@ export async function handlePreviewApi(request: Request, slug: string[], actor: 
         suspend_room_statutory: db.reports.filter((r) => r.decision === "suspend_room_statutory").length,
       },
     });
+  }
+
+  if (path === "ads/candidates" && method === "GET") {
+    const items = [
+      {
+        id: "ad-mandurah-gardens",
+        business_name: "Mandurah Native Gardens",
+        headline: "Local natives for verge and courtyard plantings",
+        topics: ["gardening", "community"],
+        region: "WA-Perth",
+        click_url: "https://social.au/local/mandurah-native-gardens",
+      },
+      {
+        id: "ad-touring-tyres",
+        business_name: "Peel Touring Tyres",
+        headline: "All-terrain tyres fitted in Mandurah this week",
+        topics: ["4wd", "touring"],
+        region: "WA-Perth",
+        click_url: "https://social.au/local/peel-touring-tyres",
+      },
+      {
+        id: "ad-coastal-kayak",
+        business_name: "Mandurah Estuary Kayaks",
+        headline: "Sunrise estuary hire with local guides",
+        topics: ["coastal", "photography"],
+        region: "WA-Perth",
+        click_url: "https://social.au/local/mandurah-estuary-kayaks",
+      },
+    ];
+    return json({ items, total: items.length, tracking: "none" });
+  }
+
+  if (path === "media/capability" && method === "POST") {
+    const body = await readJson(request);
+    if (body instanceof Response) return body;
+    const mediaId = clip(body.media_id, 80) || "demo";
+    return json({ token: "preview", ttl_seconds: 60, url: `/api/v1/media/${mediaId}?cap=preview` });
+  }
+
+  if (slug[0] === "media" && slug[1] && method === "GET") {
+    return json({ media_id: slug[1], present: false, capability_ok: true });
   }
 
   if (path === "legal-compliance" && method === "GET") {

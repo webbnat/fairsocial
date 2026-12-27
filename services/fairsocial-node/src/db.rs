@@ -29,6 +29,7 @@ pub fn open_db(path: &str) -> rusqlite::Result<Connection> {
     conn.execute_batch("PRAGMA foreign_keys = ON;")?;
     migrate(&conn)?;
     seed_if_empty(&conn)?;
+    seed_feed_if_empty(&conn)?;
     Ok(conn)
 }
 
@@ -102,6 +103,16 @@ fn migrate(conn: &Connection) -> rusqlite::Result<()> {
             franking_tag_hex TEXT NOT NULL,
             sender_verifying_key_hex TEXT NOT NULL,
             sender_signature_hex TEXT NOT NULL,
+            created_unix INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS feed_posts (
+            id TEXT PRIMARY KEY,
+            author_handle TEXT NOT NULL,
+            topics_json TEXT NOT NULL,
+            summary TEXT NOT NULL,
+            media_url TEXT,
+            region TEXT NOT NULL,
+            visibility TEXT NOT NULL,
             created_unix INTEGER NOT NULL
         );
         CREATE TABLE IF NOT EXISTS moderation_reports (
@@ -183,6 +194,131 @@ fn seed_if_empty(conn: &Connection) -> rusqlite::Result<()> {
         )?;
     }
     Ok(())
+}
+
+fn seed_feed_if_empty(conn: &Connection) -> rusqlite::Result<()> {
+    let count: i64 = conn.query_row("SELECT COUNT(*) FROM feed_posts", [], |r| r.get(0))?;
+    if count > 0 {
+        return Ok(());
+    }
+    let now = now_unix() as i64;
+    let seeds = [
+        (
+            "feed-coastal",
+            "alice@social.au",
+            r#"["coastal","photography"]"#,
+            "Coastal morning in Mandurah. Photos cloaked on device.",
+            Some("/api/v1/media/feed-coastal?cap=required"),
+            "WA-Perth",
+            now - 3600,
+        ),
+        (
+            "feed-4wd",
+            "perth-4wd@social.au",
+            r#"["4wd","touring"]"#,
+            "Sunday run to Dwellingup. Marketplace listing for a roof rack is up.",
+            Some("/api/v1/media/feed-4wd?cap=required"),
+            "WA-Perth",
+            now - 1800,
+        ),
+        (
+            "feed-garden",
+            "alice@social.au",
+            r#"["gardening","community"]"#,
+            "Native seedlings ready for the Mandurah verge swap.",
+            None,
+            "WA-Perth",
+            now - 900,
+        ),
+        (
+            "feed-hidden",
+            "carol@social.au",
+            r#"["community"]"#,
+            "Author-only statutory-risk note must never appear in public candidates.",
+            None,
+            "WA-Perth",
+            now - 60,
+        ),
+    ];
+    for (id, author, topics, summary, media, region, created) in seeds {
+        let visibility = if id == "feed-hidden" {
+            VISIBILITY_AUTHOR_ONLY
+        } else {
+            VISIBILITY_PUBLIC
+        };
+        conn.execute(
+            "INSERT INTO feed_posts
+             (id, author_handle, topics_json, summary, media_url, region, visibility, created_unix)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            params![id, author, topics, summary, media, region, visibility, created],
+        )?;
+    }
+    Ok(())
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FeedCandidate {
+    pub id: String,
+    pub author: String,
+    pub topics: Vec<String>,
+    pub created_at: u64,
+    pub summary: String,
+    pub media_url: Option<String>,
+    pub region: String,
+    pub visibility: String,
+}
+
+pub fn list_public_feed_candidates(conn: &Connection) -> rusqlite::Result<Vec<FeedCandidate>> {
+    let mut items = Vec::new();
+    let mut stmt = conn.prepare(
+        "SELECT id, author_handle, topics_json, summary, media_url, region, created_unix
+         FROM feed_posts
+         WHERE visibility = ?1
+         ORDER BY created_unix DESC",
+    )?;
+    let rows = stmt.query_map(params![VISIBILITY_PUBLIC], |row| {
+        let topics_json: String = row.get(2)?;
+        let topics = serde_json::from_str(&topics_json).unwrap_or_default();
+        Ok(FeedCandidate {
+            id: row.get(0)?,
+            author: row.get(1)?,
+            topics,
+            created_at: row.get::<_, i64>(6)? as u64,
+            summary: row.get(3)?,
+            media_url: row.get(4)?,
+            region: row.get(5)?,
+            visibility: VISIBILITY_PUBLIC.into(),
+        })
+    })?;
+    for row in rows {
+        items.push(row?);
+    }
+
+    let mut post_stmt = conn.prepare(
+        "SELECT p.id, p.author_handle, p.body, p.created_unix, g.topic, g.region
+         FROM group_posts p
+         JOIN groups g ON g.id = p.group_id
+         WHERE p.visibility = ?1 AND g.visibility = ?1
+         ORDER BY p.created_unix DESC",
+    )?;
+    let post_rows = post_stmt.query_map(params![VISIBILITY_PUBLIC], |row| {
+        let topic: String = row.get(4)?;
+        Ok(FeedCandidate {
+            id: row.get(0)?,
+            author: row.get(1)?,
+            topics: vec![topic.to_ascii_lowercase()],
+            created_at: row.get::<_, i64>(3)? as u64,
+            summary: row.get(2)?,
+            media_url: None,
+            region: row.get(5)?,
+            visibility: VISIBILITY_PUBLIC.into(),
+        })
+    })?;
+    for row in post_rows {
+        items.push(row?);
+    }
+    items.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+    Ok(items)
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

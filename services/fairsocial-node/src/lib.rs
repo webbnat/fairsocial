@@ -53,7 +53,11 @@ impl AppState {
             country_code: country_code.to_ascii_lowercase(),
             signing: SigningKey::from_bytes(&[11u8; 32]),
             media_secret: b"fairsocial-media-capability-secret".to_vec(),
-            ads: Arc::new(Mutex::new(AdEngine::default())),
+            ads: Arc::new(Mutex::new({
+                let mut engine = AdEngine::default();
+                engine.seed_local_catalog();
+                engine
+            })),
             graph_blobs: Arc::new(Mutex::new(Vec::new())),
             media: Arc::new(Mutex::new(HashMap::new())),
             db: Arc::new(Mutex::new(db::open_db(db_path)?)),
@@ -90,6 +94,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/brand", get(brand))
         .route("/.well-known/warrant-canary.txt", get(canary))
         .route("/api/v1/feed", get(get_feed))
+        .route("/api/v1/feed/candidates", get(get_feed_candidates))
         .route("/api/v1/groups", get(features::list_groups).post(features::create_group))
         .route("/api/v1/groups/{id}/join", post(features::join_group))
         .route("/api/v1/groups/{id}/leave", post(features::leave_group))
@@ -127,6 +132,7 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/api/v1/moderation/transparency", get(features::transparency))
         .route("/api/v1/legal-compliance", get(features::legal_compliance))
+        .route("/api/v1/ads/candidates", get(get_ad_candidates))
         .route("/api/v1/ads/bid", post(post_bid))
         .route("/api/v1/ads/serve", post(serve_ad))
         .route("/api/v1/ads/impressions", get(ad_impressions))
@@ -207,6 +213,32 @@ async fn get_feed(State(state): State<AppState>) -> Json<activitypub_core::Order
             ),
         ],
     ))
+}
+
+async fn get_feed_candidates(
+    State(state): State<AppState>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let conn = state
+        .db
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "db lock".into()))?;
+    let items = db::list_public_feed_candidates(&conn)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    Ok(Json(serde_json::json!({
+        "items": items,
+        "total": items.len(),
+        "media_embedded": false
+    })))
+}
+
+async fn get_ad_candidates(State(state): State<AppState>) -> Json<serde_json::Value> {
+    let ads = state.ads.lock().unwrap();
+    let items = ads.list_candidates();
+    Json(serde_json::json!({
+        "items": items,
+        "total": items.len(),
+        "tracking": "none"
+    }))
 }
 
 async fn get_events(State(state): State<AppState>) -> Json<activitypub_core::OrderedCollection> {
@@ -420,6 +452,79 @@ mod tests {
         let (status, feed) = json_get(app, "/api/v1/feed").await;
         assert_eq!(status, StatusCode::OK);
         assert!(feed["total_items"].as_u64().unwrap() >= 1);
+    }
+
+    fn assert_no_tracking_fields(value: &serde_json::Value) {
+        let blob = value.to_string().to_ascii_lowercase();
+        for needle in [
+            "cookie",
+            "user_id",
+            "userid",
+            "tracking_id",
+            "session_id",
+            "device_id",
+            "profile_id",
+        ] {
+            assert!(!blob.contains(needle), "tracking field leaked: {needle}");
+        }
+    }
+
+    #[tokio::test]
+    async fn feed_candidates_are_public_text_only() {
+        let app = router(AppState::demo("au").unwrap());
+        let (status, created) = json_send(
+            app.clone(),
+            "POST",
+            "/api/v1/groups/group-gardening/posts",
+            serde_json::json!({
+                "author_handle": "carol@social.au",
+                "body": "FS_STATUTE:hate_speech_incitement incite hatred against a protected group"
+            }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        let hidden_id = created["id"].as_str().unwrap().to_string();
+
+        let (status, body) = json_get(app, "/api/v1/feed/candidates").await;
+        assert_eq!(status, StatusCode::OK);
+        let items = body["items"].as_array().unwrap();
+        assert!(items.len() >= 3);
+        assert!(items.iter().all(|item| item["visibility"] == "public"));
+        assert!(!items.iter().any(|item| item["id"] == "feed-hidden"));
+        assert!(!items.iter().any(|item| item["id"] == hidden_id));
+        for item in items {
+            assert!(item.get("id").is_some());
+            assert!(item.get("author").is_some());
+            assert!(item.get("topics").is_some());
+            assert!(item.get("created_at").is_some());
+            assert!(item.get("summary").is_some());
+            assert!(item.get("region").is_some());
+            assert!(item.get("media_bytes").is_none());
+            if let Some(url) = item.get("media_url") {
+                assert!(url.is_null() || url.as_str().unwrap().starts_with("/api/v1/media/"));
+            }
+        }
+        assert_eq!(body["media_embedded"], false);
+        assert_no_tracking_fields(&body);
+    }
+
+    #[tokio::test]
+    async fn ad_candidates_are_local_and_untracked() {
+        let app = router(AppState::demo("au").unwrap());
+        let (status, body) = json_get(app, "/api/v1/ads/candidates").await;
+        assert_eq!(status, StatusCode::OK);
+        let items = body["items"].as_array().unwrap();
+        assert!(items.len() >= 2);
+        for item in items {
+            assert!(item.get("business_name").is_some());
+            assert!(item.get("headline").is_some());
+            assert!(item.get("topics").is_some());
+            assert!(item.get("region").is_some());
+            assert!(item.get("click_url").is_some());
+            assert!(item.get("advertiser_business_id").is_none());
+        }
+        assert_eq!(body["tracking"], "none");
+        assert_no_tracking_fields(&body);
     }
 
     #[tokio::test]
