@@ -23,6 +23,10 @@ pub enum TaxError {
     ProtocolId(String),
     #[error("country '{0}' is missing display_name")]
     MissingDisplayName(String),
+    #[error("country '{0}' legal_compliance.statutory_only must be true")]
+    StatutoryOnly(String),
+    #[error("country '{0}' default_public_action must be restrict_public_visibility")]
+    DefaultPublicAction(String),
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -55,6 +59,7 @@ pub struct CountryConfig {
     pub infrastructure: InfraConfig,
     pub tax_and_billing: TaxConfig,
     pub compliance_and_governance: ComplianceConfig,
+    pub legal_compliance: LegalComplianceConfig,
 }
 
 impl CountryConfig {
@@ -101,6 +106,18 @@ pub struct ComplianceConfig {
     pub takedown_sla_hours: u32,
     pub mandatory_warrant_scrutiny: bool,
     pub warrant_canary_url: String,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct LegalComplianceConfig {
+    pub statutory_only: bool,
+    pub default_public_action: String,
+    pub statutory_framework: String,
+    pub legal_categories: Vec<String>,
+    pub statutory_takedown_categories: Vec<String>,
+    pub max_private_e2ee_group_size: u32,
+    pub takedown_sla_hours: u32,
+    pub public_surface_screening: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -166,6 +183,12 @@ pub fn load_country_file(toml_text: &str) -> Result<CountryFile, TaxError> {
     for (code, cfg) in &file.countries {
         if cfg.display_name.trim().is_empty() {
             return Err(TaxError::MissingDisplayName(code.clone()));
+        }
+        if !cfg.legal_compliance.statutory_only {
+            return Err(TaxError::StatutoryOnly(code.clone()));
+        }
+        if cfg.legal_compliance.default_public_action != "restrict_public_visibility" {
+            return Err(TaxError::DefaultPublicAction(code.clone()));
         }
     }
     Ok(file)
@@ -269,7 +292,18 @@ mod tests {
         let file = load_country_file(PACK).unwrap();
         assert_eq!(file.default.offshore_ip_royalty_rate, 0.0);
         assert_eq!(file.default.protocol_id, "fairsocial");
-        assert_eq!(country(&file, "au").unwrap().display_name, "FairSocial Australia");
+        let au = country(&file, "au").unwrap();
+        assert_eq!(au.display_name, "FairSocial Australia");
+        assert!(au.legal_compliance.statutory_only);
+        assert_eq!(
+            au.legal_compliance.default_public_action,
+            "restrict_public_visibility"
+        );
+        assert!(au
+            .legal_compliance
+            .legal_categories
+            .iter()
+            .any(|c| c == "hate_speech_incitement"));
         assert_eq!(
             country(&file, "ca").unwrap().localized_display_name("fr-CA"),
             "FairSocial Canada — réseau national"

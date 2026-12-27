@@ -19,6 +19,14 @@ def validate(path: pathlib.Path) -> None:
         assert cfg.get("display_name"), f"{code}: missing display_name"
         for tag in cfg.get("local_names", {}):
             assert tag, f"{code}: empty local_names key"
+        legal = cfg.get("legal_compliance") or {}
+        assert legal.get("statutory_only") is True, f"{code}: statutory_only must be true"
+        assert legal.get("default_public_action") == "restrict_public_visibility", (
+            f"{code}: default_public_action must be restrict_public_visibility"
+        )
+        assert legal.get("statutory_framework"), f"{code}: missing statutory_framework"
+        assert legal.get("legal_categories"), f"{code}: missing legal_categories"
+        assert int(legal.get("max_private_e2ee_group_size") or 0) >= 2, f"{code}: invalid E2EE group cap"
     assert data["default"]["zero_behavioral_telemetry"] is True
     assert data["default"]["client_side_face_cloaking"] is True
     print(f"PASS: {path} sovereignty and zero-royalty invariants verified.")

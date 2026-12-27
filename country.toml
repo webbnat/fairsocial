@@ -56,6 +56,16 @@ takedown_sla_hours = 24
 mandatory_warrant_scrutiny = true
 warrant_canary_url = "https://social.au/.well-known/warrant-canary.txt"
 
+[countries.au.legal_compliance]
+statutory_only = true
+default_public_action = "restrict_public_visibility"
+statutory_framework = "Australian Online Safety Act 2021 (eSafety) and Criminal Code Act 1995"
+legal_categories = ["terrorism_extremism", "hate_speech_incitement", "csam_exploitation", "violent_threats", "fraud_scams"]
+statutory_takedown_categories = ["terrorism_extremism", "csam_exploitation", "violent_threats"]
+max_private_e2ee_group_size = 256
+takedown_sla_hours = 24
+public_surface_screening = true
+
 # ------------------------------------------------------------------------------
 # UNITED KINGDOM NATIONAL DEPLOYMENT (fairsocial-uk)
 # ------------------------------------------------------------------------------
@@ -95,6 +105,16 @@ takedown_sla_hours = 24
 mandatory_warrant_scrutiny = true
 warrant_canary_url = "https://social.uk/.well-known/warrant-canary.txt"
 
+[countries.uk.legal_compliance]
+statutory_only = true
+default_public_action = "restrict_public_visibility"
+statutory_framework = "UK Online Safety Act 2023 and Terrorism Act 2006"
+legal_categories = ["terrorism_extremism", "hate_speech_incitement", "csam_exploitation", "violent_threats", "fraud_scams"]
+statutory_takedown_categories = ["terrorism_extremism", "csam_exploitation", "violent_threats"]
+max_private_e2ee_group_size = 256
+takedown_sla_hours = 24
+public_surface_screening = true
+
 # ------------------------------------------------------------------------------
 # CANADA NATIONAL DEPLOYMENT (fairsocial-ca)
 # ------------------------------------------------------------------------------
@@ -133,3 +153,13 @@ online_safety_regulator = "CRTC / Digital Safety Commission"
 takedown_sla_hours = 24
 mandatory_warrant_scrutiny = true
 warrant_canary_url = "https://social.ca/.well-known/warrant-canary.txt"
+
+[countries.ca.legal_compliance]
+statutory_only = true
+default_public_action = "restrict_public_visibility"
+statutory_framework = "Canada Criminal Code and proposed Online Harms framework"
+legal_categories = ["terrorism_extremism", "hate_speech_incitement", "csam_exploitation", "violent_threats", "fraud_scams"]
+statutory_takedown_categories = ["terrorism_extremism", "csam_exploitation", "violent_threats"]
+max_private_e2ee_group_size = 256
+takedown_sla_hours = 24
+public_surface_screening = true

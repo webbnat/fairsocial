@@ -22,7 +22,7 @@ National instances share `protocol_id = "fairsocial"` while each country pack se
           |         |             |              |         |
    media-cloak-wasm |   activitypub-core   contextual-ad-engine
    archive-migrator |   matrix-mls-engine  local-billing-tax
-   zk-social-graph  |                      helm/fairsocial-node
+   zk-social-graph  |   safety-moderation  helm/fairsocial-node
                     |
          /.well-known/fairsocial-node.json
          Ed25519 steward attestation + residency
@@ -34,16 +34,17 @@ National nodes (`social.au`, `social.uk`, `social.ca`) discover each other throu
 
 1. **Zero behavioral telemetry** — no dwell, scroll, clickstream, or personality profiles.
 2. **Anti-facial-recognition media** — client-side EXIF/PRNU strip + adversarial cloak; media URLs need short-lived capability tokens.
-3. **Zero-knowledge graph and E2EE** — XChaCha20-Poly1305 friend lists; MLS-style group messaging with sealed sender; no network-address retention.
+3. **Zero-knowledge graph and E2EE** — XChaCha20-Poly1305 friend lists; MLS-style group messaging with sealed sender; no network-address retention. Chat servers store ciphertext and franking tags only.
 4. **Contextual ads and local tax** — auctions keyed only by `(region, topic)`; domestic GST/VAT, levy, corporate reserve, zero royalty.
 5. **Country packs** — `scripts/spawn-country-repo.sh` generates `fairsocial-<cc>` trees.
+6. **Statutory-only safety** — moderation follows `[legal_compliance]` in `country.toml` (`statutory_only = true`). There are no corporate community guidelines. Public posts that may contravene local law default to `restrict_public_visibility`: they are saved, remain visible to the author, and are stored as `author_only` so public feeds, search, and discovery never show them. Full `statutory_takedown` is reserved for content statute requires to be removed.
 
 ## Quickstart
 
 ```bash
 # Rust node (Australia pack by default)
 cargo test --workspace --locked
-FAIRSOCIAL_COUNTRY=au cargo run -p fairsocial-node
+FAIRSOCIAL_COUNTRY=au FAIRSOCIAL_DB_PATH=fairsocial.db cargo run -p fairsocial-node
 # http://127.0.0.1:8080/.well-known/fairsocial-node.json
 
 # Web client

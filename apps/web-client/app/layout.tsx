@@ -26,11 +26,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Link href="/groups">Groups</Link>
             <Link href="/marketplace">Marketplace</Link>
             <Link href="/messages">Messages</Link>
+            <Link href="/moderation">Moderation</Link>
             <Link href="/cloak">Cloak</Link>
             <Link href="/migrate">Migrate</Link>
           </nav>
         </header>
-        <main>{children}</main>
+        <main>
+          <p className="muted" style={{ marginTop: 0 }}>
+            Live preview talks to the same-origin FairSocial API. Local runs can proxy to fairsocial-node.
+          </p>
+          {children}
+        </main>
       </body>
     </html>
   );

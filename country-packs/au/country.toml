@@ -45,3 +45,13 @@ takedown_sla_hours = 24
 mandatory_warrant_scrutiny = true
 warrant_canary_url = "https://social.au/.well-known/warrant-canary.txt"
 
+[countries.au.legal_compliance]
+statutory_only = true
+default_public_action = "restrict_public_visibility"
+statutory_framework = "Australian Online Safety Act 2021 (eSafety) and Criminal Code Act 1995"
+legal_categories = ["terrorism_extremism", "hate_speech_incitement", "csam_exploitation", "violent_threats", "fraud_scams"]
+statutory_takedown_categories = ["terrorism_extremism", "csam_exploitation", "violent_threats"]
+max_private_e2ee_group_size = 256
+takedown_sla_hours = 24
+public_surface_screening = true
+

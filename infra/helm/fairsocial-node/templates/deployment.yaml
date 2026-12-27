@@ -26,5 +26,7 @@ spec:
               value: {{ .Values.country | quote }}
             - name: FAIRSOCIAL_REGION
               value: {{ .Values.region | quote }}
+            - name: FAIRSOCIAL_DB_PATH
+              value: "/var/lib/fairsocial/fairsocial.db"
           ports:
             - containerPort: 8080

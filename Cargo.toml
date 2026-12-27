@@ -8,11 +8,12 @@ members = [
     "crates/zk-social-graph",
     "crates/contextual-ad-engine",
     "crates/local-billing-tax",
+    "crates/safety-moderation",
     "services/fairsocial-node",
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 license = "AGPL-3.0-or-later"
 repository = "https://github.com/webbnat/fairsocial"
@@ -25,6 +26,7 @@ archive-migrator-wasm = { path = "crates/archive-migrator-wasm" }
 zk-social-graph = { path = "crates/zk-social-graph" }
 contextual-ad-engine = { path = "crates/contextual-ad-engine" }
 local-billing-tax = { path = "crates/local-billing-tax" }
+safety-moderation = { path = "crates/safety-moderation" }
 
 anyhow = "1"
 base64 = "0.22"
@@ -52,3 +54,6 @@ tower-http = { version = "0.6", features = ["cors", "trace"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 http-body-util = "0.1"
+rusqlite = { version = "0.32", features = ["bundled"] }
+tokio-stream = { version = "0.1", features = ["sync"] }
+futures-util = "0.3"

@@ -1,23 +1,28 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! Unified FairSocial node. In-memory demo state; production deployments pin
-//! storage to the country pack's allowed regions.
+//! Unified FairSocial node. Persistent SQLite storage stays inside the
+//! country pack's allowed regions. Chat rows keep ciphertext only.
+
+mod db;
+mod features;
 
 use activitypub_core::{
-    carousel, event, feed, group, marketplace_offer, mutual_handshake, nodeinfo_document, note,
-    well_known_document, FairSocialNodeDocument, FederationHandshake, NodeInfoDocument,
+    carousel, event, feed, mutual_handshake, nodeinfo_document, note, well_known_document,
+    FairSocialNodeDocument, FederationHandshake, NodeInfoDocument,
 };
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
-use axum::routing::{get, post};
+use axum::routing::{delete, get, patch, post};
 use axum::{Json, Router};
 use contextual_ad_engine::{AdBid, AdEngine, Board};
 use ed25519_dalek::SigningKey;
 use local_billing_tax::{country, load_country_file, CountryConfig, CountryFile, TaxLedger};
 use media_cloak_wasm::{issue_hmac_token, verify_hmac_token, CapabilityClaims};
+use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
+use tokio::sync::broadcast;
 use tower_http::cors::CorsLayer;
 use zk_social_graph::{server_store_record, EncryptedBlob};
 
@@ -30,10 +35,16 @@ pub struct AppState {
     pub ads: Arc<Mutex<AdEngine>>,
     pub graph_blobs: Arc<Mutex<Vec<EncryptedBlob>>>,
     pub media: Arc<Mutex<HashMap<String, Vec<u8>>>>,
+    pub db: Arc<Mutex<Connection>>,
+    pub chat_events: Arc<Mutex<HashMap<String, broadcast::Sender<String>>>>,
 }
 
 impl AppState {
     pub fn demo(country_code: &str) -> anyhow::Result<Self> {
+        Self::open(country_code, ":memory:")
+    }
+
+    pub fn open(country_code: &str, db_path: &str) -> anyhow::Result<Self> {
         let pack = include_str!("../../../country.toml");
         let country_file = load_country_file(pack)?;
         let _cfg = country(&country_file, country_code)?;
@@ -45,6 +56,8 @@ impl AppState {
             ads: Arc::new(Mutex::new(AdEngine::default())),
             graph_blobs: Arc::new(Mutex::new(Vec::new())),
             media: Arc::new(Mutex::new(HashMap::new())),
+            db: Arc::new(Mutex::new(db::open_db(db_path)?)),
+            chat_events: Arc::new(Mutex::new(HashMap::new())),
         })
     }
 
@@ -77,9 +90,43 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/brand", get(brand))
         .route("/.well-known/warrant-canary.txt", get(canary))
         .route("/api/v1/feed", get(get_feed))
-        .route("/api/v1/groups", get(get_groups))
+        .route("/api/v1/groups", get(features::list_groups).post(features::create_group))
+        .route("/api/v1/groups/{id}/join", post(features::join_group))
+        .route("/api/v1/groups/{id}/leave", post(features::leave_group))
+        .route(
+            "/api/v1/groups/{id}/posts",
+            get(features::list_group_posts).post(features::create_group_post),
+        )
         .route("/api/v1/events", get(get_events))
-        .route("/api/v1/marketplace", get(get_marketplace))
+        .route(
+            "/api/v1/marketplace",
+            get(features::list_marketplace).post(features::create_listing),
+        )
+        .route(
+            "/api/v1/marketplace/{id}",
+            patch(features::patch_listing).delete(features::delete_listing),
+        )
+        .route("/api/v1/chats", get(features::list_chats).post(features::create_chat))
+        .route("/api/v1/chats/{id}/members", post(features::add_chat_member))
+        .route(
+            "/api/v1/chats/{id}/members/{handle}",
+            delete(features::kick_chat_member),
+        )
+        .route(
+            "/api/v1/chats/{id}/messages",
+            get(features::list_chat_messages).post(features::send_chat_message),
+        )
+        .route("/api/v1/chats/{id}/stream", get(features::chat_stream))
+        .route(
+            "/api/v1/moderation/reports",
+            get(features::list_reports).post(features::create_report),
+        )
+        .route(
+            "/api/v1/moderation/reports/{id}/decide",
+            post(features::decide_report),
+        )
+        .route("/api/v1/moderation/transparency", get(features::transparency))
+        .route("/api/v1/legal-compliance", get(features::legal_compliance))
         .route("/api/v1/ads/bid", post(post_bid))
         .route("/api/v1/ads/serve", post(serve_ad))
         .route("/api/v1/ads/impressions", get(ad_impressions))
@@ -162,27 +209,6 @@ async fn get_feed(State(state): State<AppState>) -> Json<activitypub_core::Order
     ))
 }
 
-async fn get_groups(State(state): State<AppState>) -> Json<activitypub_core::OrderedCollection> {
-    let domain = &state.cfg().primary_domain;
-    Json(feed(
-        &format!("https://{domain}/groups"),
-        vec![
-            group(
-                &format!("https://{domain}/groups/gardening"),
-                "WA Gardening & Outdoors",
-                "WA-Perth",
-                "Gardening",
-            ),
-            group(
-                &format!("https://{domain}/groups/4wd"),
-                "Perth 4WD & Touring",
-                "WA-Perth",
-                "4WD",
-            ),
-        ],
-    ))
-}
-
 async fn get_events(State(state): State<AppState>) -> Json<activitypub_core::OrderedCollection> {
     let domain = &state.cfg().primary_domain;
     Json(feed(
@@ -192,20 +218,6 @@ async fn get_events(State(state): State<AppState>) -> Json<activitypub_core::Ord
             "Mandurah foreshore cleanup",
             "2026-01-18T08:00:00Z",
             "Mandurah",
-        )],
-    ))
-}
-
-async fn get_marketplace(State(state): State<AppState>) -> Json<activitypub_core::OrderedCollection> {
-    let domain = &state.cfg().primary_domain;
-    Json(feed(
-        &format!("https://{domain}/marketplace"),
-        vec![marketplace_offer(
-            &format!("https://{domain}/marketplace/1"),
-            &format!("bob@{domain}"),
-            "Roof rack",
-            "AUD 120",
-            "WA-Perth",
         )],
     ))
 }
@@ -508,5 +520,302 @@ mod tests {
         assert_eq!(body["protocol_id"], "fairsocial");
         assert_eq!(body["peer_display_name"], "FairSocial UK");
         assert_eq!(body["local_display_name"], "FairSocial Australia");
+    }
+
+    async fn json_send(
+        app: Router,
+        method: &str,
+        uri: &str,
+        body: serde_json::Value,
+    ) -> (StatusCode, serde_json::Value) {
+        let response = app
+            .oneshot(
+                Request::builder()
+                    .method(method)
+                    .uri(uri)
+                    .header("content-type", "application/json")
+                    .body(Body::from(body.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let status = response.status();
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        let value = serde_json::from_slice(&bytes).unwrap_or(serde_json::json!({}));
+        (status, value)
+    }
+
+    #[tokio::test]
+    async fn marketplace_crud_and_filters() {
+        let app = router(AppState::demo("au").unwrap());
+        let (status, created) = json_send(
+            app.clone(),
+            "POST",
+            "/api/v1/marketplace",
+            serde_json::json!({
+                "title": "Camp stove",
+                "body": "Two burner stove",
+                "category": "camping",
+                "region": "WA-Perth",
+                "price_label": "AUD 40",
+                "seller_handle": "alice@social.au"
+            }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        let id = created["id"].as_str().unwrap().to_string();
+        let (status, listed) = json_get(app.clone(), "/api/v1/marketplace?category=camping&region=WA-Perth").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(listed["items"].as_array().unwrap().iter().any(|i| i["id"] == id));
+        let (status, patched) = json_send(
+            app.clone(),
+            "PATCH",
+            &format!("/api/v1/marketplace/{id}"),
+            serde_json::json!({ "listing_status": "sold" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(patched["listing_status"], "sold");
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("DELETE")
+                    .uri(format!("/api/v1/marketplace/{id}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::NO_CONTENT);
+        let (_, listed) = json_get(app, "/api/v1/marketplace?category=camping").await;
+        assert!(!listed["items"].as_array().unwrap().iter().any(|i| i["id"] == id));
+    }
+
+    #[tokio::test]
+    async fn groups_posts_join_leave() {
+        let app = router(AppState::demo("au").unwrap());
+        let (status, group) = json_send(
+            app.clone(),
+            "POST",
+            "/api/v1/groups",
+            serde_json::json!({
+                "name": "Mandurah paddlers",
+                "description": "Kayak trips",
+                "region": "WA-Perth",
+                "topic": "Paddling",
+                "founder_handle": "alice@social.au"
+            }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        let id = group["id"].as_str().unwrap().to_string();
+        let (status, _) = json_send(
+            app.clone(),
+            "POST",
+            &format!("/api/v1/groups/{id}/join"),
+            serde_json::json!({ "member_handle": "bob@social.au" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        let (status, post) = json_send(
+            app.clone(),
+            "POST",
+            &format!("/api/v1/groups/{id}/posts"),
+            serde_json::json!({ "author_handle": "bob@social.au", "body": "Sunday paddle at 7am" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        assert_eq!(post["body"], "Sunday paddle at 7am");
+        let (_, posts) = json_get(app.clone(), &format!("/api/v1/groups/{id}/posts")).await;
+        assert_eq!(posts["total"], 1);
+        let (status, _) = json_send(
+            app,
+            "POST",
+            &format!("/api/v1/groups/{id}/leave"),
+            serde_json::json!({ "member_handle": "bob@social.au" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn flagged_public_post_is_author_only_without_notice() {
+        let app = router(AppState::demo("au").unwrap());
+        let (status, created) = json_send(
+            app.clone(),
+            "POST",
+            "/api/v1/marketplace",
+            serde_json::json!({
+                "title": "FS_STATUTE:hate_speech_incitement",
+                "body": "incite hatred against a protected group",
+                "category": "other",
+                "region": "WA-Perth",
+                "price_label": "AUD 1",
+                "seller_handle": "carol@social.au"
+            }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        let created_text = created.to_string();
+        assert!(!created_text.contains("author_only"));
+        assert!(!created_text.contains("restrict"));
+        assert!(!created_text.contains("withheld"));
+        assert!(!created_text.contains("notice"));
+        let id = created["id"].as_str().unwrap().to_string();
+        let (_, public_list) = json_get(app.clone(), "/api/v1/marketplace").await;
+        assert!(!public_list["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|i| i["id"] == id));
+        let (_, author_list) = json_get(app.clone(), "/api/v1/marketplace?viewer=carol@social.au").await;
+        assert!(author_list["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|i| i["id"] == id));
+        let (_, reports) = json_get(app, "/api/v1/moderation/reports").await;
+        assert!(reports["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["target_id"] == id && r["visibility"] == "author_only"));
+    }
+
+    #[tokio::test]
+    async fn terrorism_public_surface_is_statutory_takedown() {
+        let app = router(AppState::demo("au").unwrap());
+        let (status, body) = json_send(
+            app,
+            "POST",
+            "/api/v1/groups",
+            serde_json::json!({
+                "name": "FS_STATUTE:terrorism_extremism",
+                "description": "recruiting for a terrorist organization",
+                "region": "WA-Perth",
+                "topic": "x",
+                "founder_handle": "alice@social.au"
+            }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::UNAVAILABLE_FOR_LEGAL_REASONS);
+        assert_eq!(body, serde_json::json!({}));
+    }
+
+    #[tokio::test]
+    async fn live_group_chat_franking_and_tamper_rejection() {
+        let app = router(AppState::demo("au").unwrap());
+        let alice = matrix_mls_engine::MemberSecrets::generate("alice@social.au");
+        let bob = matrix_mls_engine::MemberSecrets::generate("bob@social.au");
+        let (status, room) = json_send(
+            app.clone(),
+            "POST",
+            "/api/v1/chats",
+            serde_json::json!({
+                "name": "trail crew",
+                "founder": alice.public()
+            }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        let room_id = room["id"].as_str().unwrap().to_string();
+        let (status, room) = json_send(
+            app.clone(),
+            "POST",
+            &format!("/api/v1/chats/{room_id}/members"),
+            serde_json::json!({ "member": bob.public() }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(room["epoch"], 1);
+        let mut mls = matrix_mls_engine::MlsGroup::create(&room_id, &alice);
+        let _welcome = mls.add_member(&bob.public()).unwrap();
+        let (msg, tag, key_hex) = mls.encrypt_franked(&alice, "meet at the trailhead").unwrap();
+        let (status, stored) = json_send(
+            app.clone(),
+            "POST",
+            &format!("/api/v1/chats/{room_id}/messages"),
+            serde_json::json!({
+                "sender_handle": "alice@social.au",
+                "epoch": msg.epoch,
+                "nonce_hex": msg.nonce_hex,
+                "ciphertext_hex": msg.ciphertext_hex,
+                "franking_tag_hex": tag,
+                "sender_verifying_key_hex": msg.sender_verifying_key_hex,
+                "sender_signature_hex": msg.sender_signature_hex
+            }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        let stored_text = stored.to_string();
+        assert!(!stored_text.contains("meet at the trailhead"));
+        let message_id = stored["id"].as_str().unwrap().to_string();
+        let (_, fetched) = json_get(app.clone(), &format!("/api/v1/chats/{room_id}/messages")).await;
+        assert_eq!(fetched["total"], 1);
+        assert!(!fetched.to_string().contains("meet at the trailhead"));
+
+        let (status, report) = json_send(
+            app.clone(),
+            "POST",
+            "/api/v1/moderation/reports",
+            serde_json::json!({
+                "reporter_handle": "bob@social.au",
+                "room_id": room_id,
+                "message_id": message_id,
+                "category": "violent_threats",
+                "revealed_plaintext": "meet at the trailhead",
+                "franking_key_hex": key_hex
+            }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        assert_eq!(report["verification_status"], "verified");
+
+        let (status, _) = json_send(
+            app.clone(),
+            "POST",
+            "/api/v1/moderation/reports",
+            serde_json::json!({
+                "reporter_handle": "bob@social.au",
+                "room_id": room_id,
+                "message_id": message_id,
+                "category": "violent_threats",
+                "revealed_plaintext": "tampered plaintext",
+                "franking_key_hex": key_hex
+            }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+
+        let report_id = report["id"].as_str().unwrap();
+        let (status, decided) = json_send(
+            app.clone(),
+            "POST",
+            &format!("/api/v1/moderation/reports/{report_id}/decide"),
+            serde_json::json!({ "decision": "suspend_room_statutory" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(decided["decision"], "suspend_room_statutory");
+        let (_, transparency) = json_get(app.clone(), "/api/v1/moderation/transparency").await;
+        assert_eq!(transparency["statutory_only"], true);
+        assert!(transparency["counts"]["reports_received"].as_u64().unwrap() >= 1);
+        assert!(!transparency.to_string().contains("bob@social.au"));
+
+        let response = app
+            .oneshot(
+                Request::builder()
+                    .method("DELETE")
+                    .uri(format!("/api/v1/chats/{room_id}/members/bob@social.au"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        // Room may already be suspended; kick still rotates or returns a client error.
+        assert!(
+            response.status() == StatusCode::OK || response.status() == StatusCode::NOT_FOUND
+        );
     }
 }

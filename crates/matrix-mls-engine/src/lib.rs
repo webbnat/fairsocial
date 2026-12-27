@@ -185,16 +185,18 @@ impl MlsGroup {
     }
 
     pub fn add_member(&mut self, member: &MemberPublic) -> Result<WelcomeMessage, MlsError> {
-        if self.members.len() >= MAX_GROUP_MEMBERS {
+        self.add_member_with_cap(member, MAX_GROUP_MEMBERS)
+    }
+
+    pub fn add_member_with_cap(
+        &mut self,
+        member: &MemberPublic,
+        cap: usize,
+    ) -> Result<WelcomeMessage, MlsError> {
+        if self.members.len() >= cap.min(MAX_GROUP_MEMBERS) {
             return Err(MlsError::GroupFull);
         }
-        self.epoch += 1;
-        let mut ikm = [0u8; 32];
-        rand::thread_rng().fill_bytes(&mut ikm);
-        // Mix previous secret so removed epochs cannot decrypt new traffic.
-        let mut mix = Vec::from(self.secret.0);
-        mix.extend_from_slice(&ikm);
-        self.secret = derive_epoch_secret(&self.group_id, self.epoch, &mix);
+        self.rotate_epoch();
         self.members.insert(member.handle.clone(), member.clone());
         let payload = serde_json::json!({
             "group_id": self.group_id,
@@ -211,6 +213,29 @@ impl MlsGroup {
             nonce_hex: nonce,
             ciphertext_hex: ct,
         })
+    }
+
+    pub fn remove_member(&mut self, handle: &str) -> Result<(), MlsError> {
+        if !self.members.contains_key(handle) {
+            return Err(MlsError::UnknownMember);
+        }
+        self.members.remove(handle);
+        self.rotate_epoch();
+        Ok(())
+    }
+
+    fn rotate_epoch(&mut self) {
+        self.epoch += 1;
+        let mut ikm = [0u8; 32];
+        rand::thread_rng().fill_bytes(&mut ikm);
+        // Mix previous secret so removed epochs cannot decrypt new traffic.
+        let mut mix = Vec::from(self.secret.0);
+        mix.extend_from_slice(&ikm);
+        self.secret = derive_epoch_secret(&self.group_id, self.epoch, &mix);
+    }
+
+    pub fn contains_member(&self, handle: &str) -> bool {
+        self.members.contains_key(handle)
     }
 
     pub fn encrypt_application(
@@ -252,6 +277,45 @@ impl MlsGroup {
         signed.extend_from_slice(msg.ciphertext_hex.as_bytes());
         vk.verify(&signed, &sig).map_err(|_| MlsError::Crypto)?;
         aead_decrypt(&self.secret.0, &msg.nonce_hex, &msg.ciphertext_hex)
+    }
+
+    /// Encrypt an application message and attach a Signal-style franking tag.
+    /// The franking key stays inside the ciphertext; the server stores only the tag.
+    pub fn encrypt_franked(
+        &self,
+        sender: &MemberSecrets,
+        plaintext: &str,
+    ) -> Result<(ApplicationMessage, String, String), MlsError> {
+        let key = safety_moderation::generate_franking_key();
+        let key_hex = hex::encode(key);
+        let payload = serde_json::json!({
+            "body": plaintext,
+            "franking_key_hex": key_hex,
+        });
+        let msg = self.encrypt_application(sender, payload.to_string().as_bytes())?;
+        let metadata = safety_moderation::franking_metadata(
+            &msg.group_id,
+            msg.epoch,
+            &msg.nonce_hex,
+            &msg.ciphertext_hex,
+        );
+        let tag = safety_moderation::compute_franking_tag(&key, plaintext, &metadata)
+            .map_err(|_| MlsError::Crypto)?;
+        Ok((msg, tag, key_hex))
+    }
+
+    pub fn decrypt_franked(
+        &self,
+        msg: &ApplicationMessage,
+    ) -> Result<(String, String), MlsError> {
+        let opened = self.decrypt_application(msg)?;
+        let value: serde_json::Value = serde_json::from_slice(&opened).map_err(|_| MlsError::Crypto)?;
+        let body = value["body"].as_str().ok_or(MlsError::Crypto)?.to_string();
+        let key = value["franking_key_hex"]
+            .as_str()
+            .ok_or(MlsError::Crypto)?
+            .to_string();
+        Ok((body, key))
     }
 }
 
@@ -367,5 +431,31 @@ mod tests {
     #[test]
     fn max_group_constant_matches_spec() {
         assert_eq!(MAX_GROUP_MEMBERS, 50_000);
+    }
+
+    #[test]
+    fn franked_message_roundtrip_and_member_removal_rotates_epoch() {
+        let alice = MemberSecrets::generate("alice@social.au");
+        let bob = MemberSecrets::generate("bob@social.uk");
+        let mut group = MlsGroup::create("perth-4wd", &alice);
+        let welcome = group.add_member(&bob.public()).unwrap();
+        let bob_group = join_from_welcome(&bob, &welcome).unwrap();
+        let (msg, tag, key_hex) = group.encrypt_franked(&alice, "meet at the trailhead").unwrap();
+        let (body, opened_key) = bob_group.decrypt_franked(&msg).unwrap();
+        assert_eq!(body, "meet at the trailhead");
+        assert_eq!(opened_key, key_hex);
+        let metadata = safety_moderation::franking_metadata(
+            &msg.group_id,
+            msg.epoch,
+            &msg.nonce_hex,
+            &msg.ciphertext_hex,
+        );
+        let key = hex::decode(&key_hex).unwrap();
+        safety_moderation::verify_franking_tag(&key, &body, &metadata, &tag).unwrap();
+        assert!(safety_moderation::verify_franking_tag(&key, "tampered", &metadata, &tag).is_err());
+        let epoch_before = group.epoch;
+        group.remove_member("bob@social.uk").unwrap();
+        assert!(group.epoch > epoch_before);
+        assert!(!group.contains_member("bob@social.uk"));
     }
 }

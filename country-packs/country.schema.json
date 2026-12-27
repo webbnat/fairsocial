@@ -40,7 +40,8 @@
           "steward_guardian_entity",
           "infrastructure",
           "tax_and_billing",
-          "compliance_and_governance"
+          "compliance_and_governance",
+          "legal_compliance"
         ],
         "properties": {
           "country_code": { "type": "string" },
@@ -113,6 +114,45 @@
               "mandatory_warrant_scrutiny",
               "warrant_canary_url"
             ]
+          },
+          "legal_compliance": {
+            "type": "object",
+            "required": [
+              "statutory_only",
+              "default_public_action",
+              "statutory_framework",
+              "legal_categories",
+              "statutory_takedown_categories",
+              "max_private_e2ee_group_size",
+              "takedown_sla_hours",
+              "public_surface_screening"
+            ],
+            "properties": {
+              "statutory_only": { "const": true },
+              "default_public_action": { "const": "restrict_public_visibility" },
+              "statutory_framework": { "type": "string", "minLength": 1 },
+              "legal_categories": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "enum": [
+                    "terrorism_extremism",
+                    "hate_speech_incitement",
+                    "csam_exploitation",
+                    "violent_threats",
+                    "fraud_scams"
+                  ]
+                }
+              },
+              "statutory_takedown_categories": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string" }
+              },
+              "max_private_e2ee_group_size": { "type": "integer", "minimum": 2 },
+              "takedown_sla_hours": { "type": "integer", "minimum": 1 },
+              "public_surface_screening": { "type": "boolean" }
+            }
           }
         }
       }

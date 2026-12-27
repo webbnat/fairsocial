@@ -45,7 +45,8 @@ fairsocial/
 │   ├── archive-migrator-wasm/         # Client-side Meta/WhatsApp ZIP archive importer + PSI
 │   ├── zk-social-graph/               # Client-encrypted friend lists & group memberships
 │   ├── contextual-ad-engine/          # Zero-tracking regional/topic contextual ad slots
-│   └── local-billing-tax/             # Domestic currency billing, GST/VAT, corporate tax & ad levy
+│   ├── local-billing-tax/             # Domestic currency billing, GST/VAT, corporate tax & ad levy
+│   └── safety-moderation/             # Statutory-only screening, franking, steward decisions
 ├── services/
 │   └── fairsocial-node/                # Unified Rust binary orchestrating all backend crates
 ├── apps/
@@ -63,7 +64,7 @@ fairsocial/
 National GitHub deployments (`social.au`, `social.uk`, `social.ca`) interoperate without a central controller using a **Decentralized Sovereign Trust Registry**:
 1. **DNS-Based Discovery (`/.well-known/fairsocial-node.json` and `/.well-known/nodeinfo`):** Each national node publishes its ActivityPub/Matrix endpoints, public signing keys, Steward-Ownership attestation hash, domestic data-residency certificate, shared `protocol_id = "fairsocial"`, and the country pack `display_name` / `local_names`.
 2. **Mutual Federation Handshake:** When `@alice@social.au` follows `@bob@social.uk`, `social.au` verifies `social.uk`'s steward-ownership signature and matching FairSocial protocol id (confirming it is not a surveillance data-broker node) before establishing an encrypted S2S federation channel. Local brand names may differ; the protocol id must match.
-3. **Edge Media Caching & Domestic Law Filtering:** Cross-border media remains stored in the author's home country and is cached temporarily at the receiving country's edge CDN with signed capability tokens, while each national node applies its own domestic legal compliance filter (e.g., Australian eSafety takedowns) locally.
+3. **Edge Media Caching & Domestic Law Filtering:** Cross-border media remains stored in the author's home country and is cached temporarily at the receiving country's edge CDN with signed capability tokens, while each national node applies its own statutory `[legal_compliance]` filter locally. Public-surface screening is law-only (`statutory_only = true`). Default public action is `restrict_public_visibility` (`author_only`); statutory takedown is reserved for content the statute requires to be removed. E2EE chats are not scanned; members may file cryptographically franked reports.
 
 ---
 
