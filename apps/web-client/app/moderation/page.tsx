@@ -44,7 +44,9 @@ export default function ModerationPage() {
   }
 
   useEffect(() => {
-    refresh().catch((err) => setError(err instanceof Error ? err.message : "load failed"));
+    refresh().catch((err) =>
+      setError(err instanceof Error ? err.message : "Steward review is available to the app owner."),
+    );
   }, []);
 
   async function decide(id: string, decision: string) {

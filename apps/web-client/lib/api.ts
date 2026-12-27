@@ -1,7 +1,5 @@
 export const API_BASE = process.env.NEXT_PUBLIC_FAIRSOCIAL_API ?? "";
 
-export const DEMO_HANDLE = "alice@social.au";
-
 export async function apiGet<T>(path: string): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, { cache: "no-store" });
   if (!res.ok) throw new Error(await res.text());

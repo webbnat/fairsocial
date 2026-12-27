@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { apiGet, apiSend, DEMO_HANDLE } from "../../lib/api";
+import { apiGet, apiSend } from "../../lib/api";
 
 type Group = {
   id: string;
@@ -30,14 +30,12 @@ export default function GroupsPage() {
   });
 
   async function refresh() {
-    const data = await apiGet<{ items: Group[] }>(`/api/v1/groups?viewer=${encodeURIComponent(DEMO_HANDLE)}`);
+    const data = await apiGet<{ items: Group[] }>("/api/v1/groups");
     setGroups(data.items);
     setJoined(Object.fromEntries(data.items.map((group) => [group.id, Boolean(group.joined)])));
     const nextPosts: Record<string, Post[]> = {};
     for (const group of data.items) {
-      const listed = await apiGet<{ items: Post[] }>(
-        `/api/v1/groups/${group.id}/posts?viewer=${encodeURIComponent(DEMO_HANDLE)}`,
-      );
+      const listed = await apiGet<{ items: Post[] }>(`/api/v1/groups/${group.id}/posts`);
       nextPosts[group.id] = listed.items;
     }
     setPosts(nextPosts);
@@ -51,7 +49,7 @@ export default function GroupsPage() {
     e.preventDefault();
     setError(null);
     try {
-      await apiSend("/api/v1/groups", "POST", { ...form, founder_handle: DEMO_HANDLE });
+      await apiSend("/api/v1/groups", "POST", form);
       setForm({ ...form, name: "", description: "" });
       await refresh();
     } catch (err) {
@@ -90,7 +88,7 @@ export default function GroupsPage() {
             type="button"
             onClick={async () => {
               const path = joined[group.id] ? "leave" : "join";
-              await apiSend(`/api/v1/groups/${group.id}/${path}`, "POST", { member_handle: DEMO_HANDLE });
+              await apiSend(`/api/v1/groups/${group.id}/${path}`, "POST", {});
               setJoined((prev) => ({ ...prev, [group.id]: !prev[group.id] }));
               await refresh();
             }}
@@ -113,10 +111,7 @@ export default function GroupsPage() {
               onClick={async () => {
                 const body = (drafts[group.id] ?? "").trim();
                 if (!body) return;
-                await apiSend(`/api/v1/groups/${group.id}/posts`, "POST", {
-                  author_handle: DEMO_HANDLE,
-                  body,
-                });
+                await apiSend(`/api/v1/groups/${group.id}/posts`, "POST", { body });
                 setDrafts((prev) => ({ ...prev, [group.id]: "" }));
                 await refresh();
               }}

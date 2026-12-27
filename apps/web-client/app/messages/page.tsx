@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { apiGet, apiSend, DEMO_HANDLE } from "../../lib/api";
+import { apiGet, apiSend } from "../../lib/api";
 import { createRoomKey, decryptChatMessage, encryptChatMessage } from "../../lib/chat-crypto";
 
 type Room = {
@@ -78,7 +78,6 @@ export default function MessagesPage() {
     e.preventDefault();
     const room = await apiSend<Room>("/api/v1/chats", "POST", {
       name: roomName,
-      founder: demoMember(DEMO_HANDLE),
     });
     await createRoomKey(room.id, room.epoch);
     setActive(room.id);
@@ -145,7 +144,6 @@ export default function MessagesPage() {
                   type="button"
                   onClick={async () => {
                     await apiSend("/api/v1/moderation/reports", "POST", {
-                      reporter_handle: DEMO_HANDLE,
                       room_id: activeRoom.id,
                       message_id: msg.id,
                       category: "violent_threats",
@@ -166,7 +164,6 @@ export default function MessagesPage() {
               if (!draft.trim()) return;
               const sealed = await encryptChatMessage(activeRoom.id, activeRoom.epoch, draft.trim());
               await apiSend(`/api/v1/chats/${activeRoom.id}/messages`, "POST", {
-                sender_handle: DEMO_HANDLE,
                 epoch: activeRoom.epoch,
                 ...sealed,
               });

@@ -1,4 +1,5 @@
 import { createHmac, randomBytes } from "node:crypto";
+import type { Actor } from "./session";
 
 type Visibility = "public" | "author_only" | "statutory_removed";
 
@@ -10,6 +11,7 @@ type Listing = {
   region: string;
   price_label: string;
   seller_handle: string;
+  seller_name: string;
   listing_status: string;
   visibility: Visibility;
 };
@@ -29,6 +31,7 @@ type Post = {
   id: string;
   group_id: string;
   author_handle: string;
+  author_name: string;
   body: string;
   visibility: Visibility;
 };
@@ -41,6 +44,7 @@ type Room = {
   member_cap: number;
   room_status: string;
   members: string[];
+  member_names: Record<string, string>;
 };
 
 type ChatMessage = {
@@ -78,6 +82,21 @@ type Store = {
   messages: ChatMessage[];
   reports: Report[];
   listeners: Map<string, Set<(payload: string) => void>>;
+  rate: Map<string, number[]>;
+};
+
+const LIMITS = {
+  listings: 200,
+  groups: 80,
+  posts: 400,
+  rooms: 40,
+  messages: 2000,
+  reports: 400,
+  listenersPerRoom: 8,
+  listenersTotal: 40,
+  bodyBytes: 32_768,
+  text: 2_000,
+  requestsPerMinute: 90,
 };
 
 const LEGAL = {
@@ -116,6 +135,10 @@ function id() {
   return randomBytes(8).toString("hex");
 }
 
+function clip(value: unknown, max = LIMITS.text): string {
+  return String(value ?? "").slice(0, max);
+}
+
 function screen(text: string): { action: "allow" | "restrict" | "takedown"; category?: string; visibility: Visibility } {
   const hay = text.toLowerCase();
   for (const rule of RULES) {
@@ -127,10 +150,10 @@ function screen(text: string): { action: "allow" | "restrict" | "takedown"; cate
   return { action: "allow", visibility: "public" };
 }
 
-function visibleTo(visibility: Visibility, owner: string, viewer?: string | null) {
+function visibleTo(visibility: Visibility, owner: string, viewer: string) {
   if (visibility === "statutory_removed") return false;
   if (visibility === "public") return true;
-  return Boolean(viewer && viewer === owner);
+  return viewer === owner;
 }
 
 function seed(): Store {
@@ -144,6 +167,7 @@ function seed(): Store {
         region: "WA-Perth",
         price_label: "AUD 120",
         seller_handle: "bob@social.au",
+        seller_name: "Bob",
         listing_status: "available",
         visibility: "public",
       },
@@ -175,6 +199,7 @@ function seed(): Store {
     messages: [],
     reports: [],
     listeners: new Map(),
+    rate: new Map(),
   };
 }
 
@@ -186,33 +211,57 @@ function store(): Store {
 }
 
 function json(data: unknown, status = 200) {
-  return Response.json(data, { status });
+  return Response.json(data, {
+    status,
+    headers: { "cache-control": "private, no-store" },
+  });
 }
 
 function text(message: string, status: number) {
-  return new Response(message, { status });
+  return new Response(message, { status, headers: { "cache-control": "private, no-store" } });
 }
 
 function publicListing(item: Listing) {
-  const { visibility: _visibility, ...rest } = item;
-  return rest;
+  return {
+    id: item.id,
+    title: item.title,
+    body: item.body,
+    category: item.category,
+    region: item.region,
+    price_label: item.price_label,
+    seller_handle: item.seller_name,
+    listing_status: item.listing_status,
+  };
 }
 
-function publicGroup(item: Group, viewer?: string | null) {
+function publicGroup(item: Group, viewer: string) {
   return {
     id: item.id,
     name: item.name,
     description: item.description,
     region: item.region,
     topic: item.topic,
-    founder_handle: item.founder_handle,
+    founder_handle: item.founder_handle === viewer ? "You" : "Member",
     member_count: item.members.length,
-    joined: Boolean(viewer && item.members.includes(viewer)),
+    joined: item.members.includes(viewer),
+  };
+}
+
+function publicRoom(item: Room) {
+  return {
+    id: item.id,
+    name: item.name,
+    epoch: item.epoch,
+    member_cap: item.member_cap,
+    room_status: item.room_status,
+    members: item.members.map((handle) => item.member_names[handle] ?? "Member"),
   };
 }
 
 function queueFlag(kind: string, targetId: string, category: string, visibility: string) {
-  store().reports.unshift({
+  const db = store();
+  if (db.reports.length >= LIMITS.reports) return;
+  db.reports.unshift({
     id: id(),
     report_kind: "public_surface",
     category,
@@ -228,26 +277,74 @@ function queueFlag(kind: string, targetId: string, category: string, visibility:
   });
 }
 
+function allowRate(handle: string) {
+  const now = Date.now();
+  const windowStart = now - 60_000;
+  const hits = (store().rate.get(handle) ?? []).filter((t) => t > windowStart);
+  if (hits.length >= LIMITS.requestsPerMinute) return false;
+  hits.push(now);
+  store().rate.set(handle, hits);
+  return true;
+}
+
+function listenerCount() {
+  let total = 0;
+  for (const set of store().listeners.values()) total += set.size;
+  return total;
+}
+
+export function roomForMember(roomId: string, handle: string) {
+  const room = store().rooms.find((item) => item.id === roomId);
+  if (!room || room.room_status === "suspended_statutory") return null;
+  if (!room.members.includes(handle)) return null;
+  return room;
+}
+
 export function subscribeRoom(roomId: string, listener: (payload: string) => void) {
-  const set = store().listeners.get(roomId) ?? new Set();
+  const db = store();
+  const set = db.listeners.get(roomId) ?? new Set();
+  if (set.size >= LIMITS.listenersPerRoom || listenerCount() >= LIMITS.listenersTotal) {
+    return null;
+  }
   set.add(listener);
-  store().listeners.set(roomId, set);
+  db.listeners.set(roomId, set);
   return () => set.delete(listener);
 }
 
-export async function handlePreviewApi(request: Request, slug: string[]): Promise<Response> {
+async function readJson(request: Request): Promise<Record<string, unknown> | Response> {
+  const length = Number(request.headers.get("content-length") ?? "0");
+  if (length > LIMITS.bodyBytes) return text("payload too large", 413);
+  const raw = await request.text();
+  if (raw.length > LIMITS.bodyBytes) return text("payload too large", 413);
+  if (raw.trim() === "") return {};
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return text("invalid json", 400);
+    return parsed as Record<string, unknown>;
+  } catch {
+    return text("invalid json", 400);
+  }
+}
+
+export async function handlePreviewApi(request: Request, slug: string[], actor: Actor): Promise<Response> {
+  if (!allowRate(actor.handle)) return text("too many requests", 429);
+
   const url = new URL(request.url);
   const method = request.method.toUpperCase();
   const path = slug.join("/");
-  const viewer = url.searchParams.get("viewer");
+  const viewer = actor.handle;
   const db = store();
+
+  if (path === "me" && method === "GET") {
+    return json({ display_name: actor.displayName, steward: actor.steward });
+  }
 
   if (path === "feed" && method === "GET") {
     return json({
       total_items: 2,
       ordered_items: [
-        { attributed_to: "alice@social.au", content: "Coastal morning in Mandurah. Photos cloaked on device." },
-        { attributed_to: "perth-4wd@social.au", content: "Sunday run to Dwellingup. Marketplace listing for a roof rack is up." },
+        { attributed_to: "Alice", content: "Coastal morning in Mandurah. Photos cloaked on device." },
+        { attributed_to: "Perth 4WD", content: "Sunday run to Dwellingup. Marketplace listing for a roof rack is up." },
       ],
     });
   }
@@ -265,20 +362,25 @@ export async function handlePreviewApi(request: Request, slug: string[]): Promis
   }
 
   if (path === "marketplace" && method === "POST") {
-    const body = await request.json();
-    const screened = screen(`${body.title} ${body.body}`);
+    if (db.listings.length >= LIMITS.listings) return text("listing limit reached", 429);
+    const body = await readJson(request);
+    if (body instanceof Response) return body;
+    const title = clip(body.title, 120);
+    const listingBody = clip(body.body);
+    const screened = screen(`${title} ${listingBody}`);
     if (screened.action === "takedown") {
       queueFlag("marketplace", "rejected", screened.category ?? "terrorism_extremism", "statutory_removed");
       return text("statutory_takedown", 451);
     }
     const listing: Listing = {
       id: id(),
-      title: body.title,
-      body: body.body,
-      category: body.category,
-      region: body.region,
-      price_label: body.price_label,
-      seller_handle: body.seller_handle,
+      title,
+      body: listingBody,
+      category: clip(body.category, 40),
+      region: clip(body.region, 40),
+      price_label: clip(body.price_label, 40),
+      seller_handle: actor.handle,
+      seller_name: actor.displayName,
       listing_status: "available",
       visibility: screened.visibility,
     };
@@ -290,18 +392,23 @@ export async function handlePreviewApi(request: Request, slug: string[]): Promis
   }
 
   if (slug[0] === "marketplace" && slug[1] && method === "PATCH") {
-    const body = await request.json();
+    const body = await readJson(request);
+    if (body instanceof Response) return body;
     const listing = db.listings.find((item) => item.id === slug[1]);
     if (!listing) return text("listing not found", 404);
-    listing.listing_status = body.listing_status;
+    if (listing.seller_handle !== actor.handle) return text("forbidden", 403);
+    const status = clip(body.listing_status, 20);
+    if (status !== "available" && status !== "sold") return text("invalid status", 400);
+    listing.listing_status = status;
     return json({ id: listing.id, listing_status: listing.listing_status });
   }
 
   if (slug[0] === "marketplace" && slug[1] && method === "DELETE") {
     const listing = db.listings.find((item) => item.id === slug[1]);
     if (!listing) return text("listing not found", 404);
+    if (listing.seller_handle !== actor.handle) return text("forbidden", 403);
     listing.listing_status = "deleted";
-    return new Response(null, { status: 204 });
+    return new Response(null, { status: 204, headers: { "cache-control": "private, no-store" } });
   }
 
   if (path === "groups" && method === "GET") {
@@ -312,55 +419,63 @@ export async function handlePreviewApi(request: Request, slug: string[]): Promis
   }
 
   if (path === "groups" && method === "POST") {
-    const body = await request.json();
-    const screened = screen(`${body.name} ${body.description}`);
+    if (db.groups.length >= LIMITS.groups) return text("group limit reached", 429);
+    const body = await readJson(request);
+    if (body instanceof Response) return body;
+    const name = clip(body.name, 80);
+    const description = clip(body.description);
+    const screened = screen(`${name} ${description}`);
     if (screened.action === "takedown") {
       queueFlag("group", "rejected", screened.category ?? "terrorism_extremism", "statutory_removed");
       return text("statutory_takedown", 451);
     }
     const group: Group = {
       id: id(),
-      name: body.name,
-      description: body.description,
-      region: body.region,
-      topic: body.topic,
-      founder_handle: body.founder_handle,
-      members: [body.founder_handle],
+      name,
+      description,
+      region: clip(body.region, 40),
+      topic: clip(body.topic, 40),
+      founder_handle: actor.handle,
+      members: [actor.handle],
       visibility: screened.visibility,
     };
     db.groups.unshift(group);
     if (screened.action === "restrict") {
       queueFlag("group", group.id, screened.category ?? "hate_speech_incitement", "author_only");
     }
-    return json(publicGroup(group, body.founder_handle), 201);
+    return json(publicGroup(group, actor.handle), 201);
   }
 
   if (slug[0] === "groups" && slug[2] === "join" && method === "POST") {
-    const body = await request.json();
     const group = db.groups.find((g) => g.id === slug[1]);
     if (!group) return text("group not found", 404);
-    if (!group.members.includes(body.member_handle)) group.members.push(body.member_handle);
+    if (!group.members.includes(actor.handle)) group.members.push(actor.handle);
     return json({ joined: true, group_id: group.id });
   }
 
   if (slug[0] === "groups" && slug[2] === "leave" && method === "POST") {
-    const body = await request.json();
     const group = db.groups.find((g) => g.id === slug[1]);
     if (!group) return text("group not found", 404);
-    group.members = group.members.filter((m) => m !== body.member_handle);
+    group.members = group.members.filter((m) => m !== actor.handle);
     return json({ left: true, group_id: group.id });
   }
 
   if (slug[0] === "groups" && slug[2] === "posts" && method === "GET") {
     const items = db.posts
       .filter((p) => p.group_id === slug[1] && visibleTo(p.visibility, p.author_handle, viewer))
-      .map(({ visibility: _v, ...rest }) => rest);
+      .map((p) => ({ id: p.id, group_id: p.group_id, author_handle: p.author_name, body: p.body }));
     return json({ items, total: items.length });
   }
 
   if (slug[0] === "groups" && slug[2] === "posts" && method === "POST") {
-    const body = await request.json();
-    const screened = screen(body.body);
+    const group = db.groups.find((g) => g.id === slug[1]);
+    if (!group) return text("group not found", 404);
+    if (!group.members.includes(actor.handle)) return text("forbidden", 403);
+    if (db.posts.length >= LIMITS.posts) return text("post limit reached", 429);
+    const body = await readJson(request);
+    if (body instanceof Response) return body;
+    const postBody = clip(body.body);
+    const screened = screen(postBody);
     if (screened.action === "takedown") {
       queueFlag("group_post", "rejected", screened.category ?? "terrorism_extremism", "statutory_removed");
       return text("statutory_takedown", 451);
@@ -368,76 +483,93 @@ export async function handlePreviewApi(request: Request, slug: string[]): Promis
     const post: Post = {
       id: id(),
       group_id: slug[1],
-      author_handle: body.author_handle,
-      body: body.body,
+      author_handle: actor.handle,
+      author_name: actor.displayName,
+      body: postBody,
       visibility: screened.visibility,
     };
     db.posts.push(post);
     if (screened.action === "restrict") {
       queueFlag("group_post", post.id, screened.category ?? "hate_speech_incitement", "author_only");
     }
-    const { visibility: _v, ...rest } = post;
-    return json(rest, 201);
+    return json({ id: post.id, group_id: post.group_id, author_handle: post.author_name, body: post.body }, 201);
   }
 
   if (path === "chats" && method === "GET") {
-    const items = db.rooms.filter((r) => r.room_status !== "suspended_statutory");
+    const items = db.rooms
+      .filter((r) => r.room_status !== "suspended_statutory" && r.members.includes(actor.handle))
+      .map(publicRoom);
     return json({ items, total: items.length });
   }
 
   if (path === "chats" && method === "POST") {
-    const body = await request.json();
+    if (db.rooms.length >= LIMITS.rooms) return text("chat limit reached", 429);
+    const body = await readJson(request);
+    if (body instanceof Response) return body;
     const room: Room = {
       id: id(),
-      name: body.name,
-      founder_handle: body.founder.handle,
+      name: clip(body.name, 80) || "Group chat",
+      founder_handle: actor.handle,
       epoch: 0,
       member_cap: LEGAL.max_private_e2ee_group_size,
       room_status: "active",
-      members: [body.founder.handle],
+      members: [actor.handle],
+      member_names: { [actor.handle]: actor.displayName },
     };
     db.rooms.unshift(room);
-    return json(room, 201);
+    return json(publicRoom(room), 201);
   }
 
   if (slug[0] === "chats" && slug[2] === "members" && slug.length === 3 && method === "POST") {
-    const body = await request.json();
-    const room = db.rooms.find((r) => r.id === slug[1]);
+    const room = roomForMember(slug[1], actor.handle);
     if (!room) return text("chat not found", 404);
+    const body = await readJson(request);
+    if (body instanceof Response) return body;
+    const member = body.member && typeof body.member === "object" ? (body.member as Record<string, unknown>) : {};
+    const handle = clip(member.handle, 80);
+    if (!handle) return text("member handle required", 400);
     if (room.members.length >= room.member_cap) return text("private E2EE group size cap reached", 400);
-    if (!room.members.includes(body.member.handle)) room.members.push(body.member.handle);
+    if (!room.members.includes(handle)) {
+      room.members.push(handle);
+      room.member_names[handle] = handle;
+    }
     room.epoch += 1;
-    return json(room);
+    return json(publicRoom(room));
   }
 
   if (slug[0] === "chats" && slug[2] === "members" && slug[3] && method === "DELETE") {
-    const room = db.rooms.find((r) => r.id === slug[1]);
+    const room = roomForMember(slug[1], actor.handle);
     if (!room) return text("chat not found", 404);
     const handle = decodeURIComponent(slug[3]);
+    if (handle === room.founder_handle) return text("cannot remove the founder", 400);
     room.members = room.members.filter((m) => m !== handle);
+    delete room.member_names[handle];
     room.epoch += 1;
-    return json(room);
+    return json(publicRoom(room));
   }
 
   if (slug[0] === "chats" && slug[2] === "messages" && method === "GET") {
+    if (!roomForMember(slug[1], actor.handle)) return text("chat not found", 404);
     const items = db.messages.filter((m) => m.room_id === slug[1]);
     return json({ items, total: items.length });
   }
 
   if (slug[0] === "chats" && slug[2] === "messages" && method === "POST") {
-    const body = await request.json();
-    const room = db.rooms.find((r) => r.id === slug[1]);
+    const room = roomForMember(slug[1], actor.handle);
     if (!room) return text("chat not found", 404);
+    if (db.messages.length >= LIMITS.messages) return text("message limit reached", 429);
+    const body = await readJson(request);
+    if (body instanceof Response) return body;
     if (body.epoch !== room.epoch) return text("epoch mismatch; rotate MLS keys", 409);
     const msg: ChatMessage = {
       id: id(),
       room_id: room.id,
-      epoch: body.epoch,
-      nonce_hex: body.nonce_hex,
-      ciphertext_hex: body.ciphertext_hex,
-      franking_tag_hex: body.franking_tag_hex,
-      sender_verifying_key_hex: body.sender_verifying_key_hex,
-      sender_signature_hex: body.sender_signature_hex,
+      epoch: room.epoch,
+      nonce_hex: clip(body.nonce_hex, 64),
+      ciphertext_hex: clip(body.ciphertext_hex, 16_384),
+      franking_tag_hex: clip(body.franking_tag_hex, 128),
+      sender_verifying_key_hex: clip(body.sender_verifying_key_hex, 128),
+      sender_signature_hex: clip(body.sender_signature_hex, 128),
       created_unix: Math.floor(Date.now() / 1000),
     };
     db.messages.push(msg);
@@ -446,46 +578,58 @@ export async function handlePreviewApi(request: Request, slug: string[]): Promis
   }
 
   if (path === "moderation/reports" && method === "GET") {
+    if (!actor.steward) return text("forbidden", 403);
     return json({ items: db.reports, total: db.reports.length });
   }
 
   if (path === "moderation/reports" && method === "POST") {
-    const body = await request.json();
+    if (db.reports.length >= LIMITS.reports) return text("report limit reached", 429);
+    const body = await readJson(request);
+    if (body instanceof Response) return body;
     const msg = db.messages.find((m) => m.id === body.message_id);
     if (!msg) return text("message not found", 404);
+    if (!roomForMember(msg.room_id, actor.handle)) return text("forbidden", 403);
     const metadata = `${msg.room_id}|${msg.epoch}|${msg.nonce_hex}|${msg.ciphertext_hex}`;
-    const key = Buffer.from(body.franking_key_hex, "hex");
-    const tag = createHmac("sha256", key).update(`${body.revealed_plaintext}|${metadata}`).digest("hex");
+    const key = Buffer.from(String(body.franking_key_hex ?? ""), "hex");
+    const plaintext = clip(body.revealed_plaintext);
+    const tag = createHmac("sha256", key).update(`${plaintext}|${metadata}`).digest("hex");
     if (tag !== msg.franking_tag_hex) return text("franking verification failed", 400);
     const report: Report = {
       id: id(),
       report_kind: "franked_message",
-      category: body.category,
+      category: clip(body.category, 40),
       statutory_basis: LEGAL.statutory_framework,
       target_kind: "chat_message",
-      target_id: body.message_id,
-      room_id: body.room_id,
-      message_id: body.message_id,
-      revealed_plaintext: body.revealed_plaintext,
+      target_id: msg.id,
+      room_id: msg.room_id,
+      message_id: msg.id,
+      revealed_plaintext: plaintext,
       verification_status: "verified",
       visibility: "author_only",
       decision: null,
     };
     db.reports.unshift(report);
-    return json(report, 201);
+    return json({ id: report.id, verification_status: report.verification_status }, 201);
   }
 
   if (slug[0] === "moderation" && slug[1] === "reports" && slug[3] === "decide" && method === "POST") {
-    const body = await request.json();
+    if (!actor.steward) return text("forbidden", 403);
+    const body = await readJson(request);
+    if (body instanceof Response) return body;
+    const decision = clip(body.decision, 40);
+    if (
+      decision !== "dismiss" &&
+      decision !== "restrict_public_visibility" &&
+      decision !== "statutory_takedown" &&
+      decision !== "suspend_room_statutory"
+    ) {
+      return text("invalid decision", 400);
+    }
     const report = db.reports.find((r) => r.id === slug[2]);
     if (!report) return text("report not found", 404);
-    report.decision = body.decision;
+    report.decision = decision;
     const visibility =
-      body.decision === "dismiss"
-        ? "public"
-        : body.decision === "restrict_public_visibility"
-          ? "author_only"
-          : "statutory_removed";
+      decision === "dismiss" ? "public" : decision === "restrict_public_visibility" ? "author_only" : "statutory_removed";
     report.visibility = visibility;
     if (report.target_kind === "marketplace") {
       const listing = db.listings.find((item) => item.id === report.target_id);
@@ -499,11 +643,11 @@ export async function handlePreviewApi(request: Request, slug: string[]): Promis
       const post = db.posts.find((item) => item.id === report.target_id);
       if (post) post.visibility = visibility as Visibility;
     }
-    if (body.decision === "suspend_room_statutory" && report.room_id) {
+    if (decision === "suspend_room_statutory" && report.room_id) {
       const room = db.rooms.find((item) => item.id === report.room_id);
       if (room) room.room_status = "suspended_statutory";
     }
-    return json(report);
+    return json({ id: report.id, decision: report.decision, visibility: report.visibility });
   }
 
   if (path === "moderation/transparency" && method === "GET") {

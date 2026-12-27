@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { apiGet, apiSend, DEMO_HANDLE } from "../../lib/api";
+import { apiGet, apiSend } from "../../lib/api";
 
 type Listing = {
   id: string;
@@ -28,7 +28,7 @@ export default function MarketplacePage() {
   });
 
   async function refresh(nextCategory = category, nextRegion = region) {
-    const params = new URLSearchParams({ viewer: DEMO_HANDLE });
+    const params = new URLSearchParams();
     if (nextCategory) params.set("category", nextCategory);
     if (nextRegion) params.set("region", nextRegion);
     const data = await apiGet<{ items: Listing[] }>(`/api/v1/marketplace?${params}`);
@@ -43,7 +43,7 @@ export default function MarketplacePage() {
     e.preventDefault();
     setError(null);
     try {
-      await apiSend("/api/v1/marketplace", "POST", { ...form, seller_handle: DEMO_HANDLE });
+      await apiSend("/api/v1/marketplace", "POST", form);
       setForm({ ...form, title: "", body: "" });
       await refresh();
     } catch (err) {
